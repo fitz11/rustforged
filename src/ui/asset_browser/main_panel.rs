@@ -85,14 +85,21 @@ pub fn asset_browser_ui(
             ui.add_space(4.0);
             ui.separator();
 
+            let tool_before = current_tool.tool;
             render_asset_list(
                 ui,
                 &library,
                 &mut selected_asset,
-                &mut current_tool,
+                current_tool.bypass_change_detection(),
                 &mut browser_state,
                 &thumbnail_cache,
             );
+
+            // A new tool only counts as a change when it is one: a change resets what the
+            // tool was in the middle of, so a stroke would be cut off every frame
+            if current_tool.tool != tool_before {
+                current_tool.set_changed();
+            }
 
             ui.separator();
             ui.add_space(4.0);
