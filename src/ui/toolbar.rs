@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
 
-use crate::editor::fog::FogState;
+use crate::editor::fog::{FogBrushShape, FogState};
 use crate::editor::markings::{MeasureShape, MeasureState};
 use crate::editor::{AnnotationSettings, CurrentTool, EditorTool, SelectedLayer};
 use crate::map::{Layer, MapData, MapDirtyState};
@@ -303,14 +303,39 @@ pub fn tool_settings_ui(
 
                         ui.add_space(8.0);
 
-                        // Brush size slider
-                        ui.label("Brush Size:");
-                        ui.add(
-                            egui::DragValue::new(&mut fog_state.brush_size)
-                                .range(0.5..=5.0)
-                                .speed(0.1)
-                                .suffix(" cells"),
-                        );
+                        ui.label("Brush:");
+                        for shape in FogBrushShape::ALL {
+                            if ui
+                                .selectable_label(fog_state.brush_shape == shape, shape.name())
+                                .clicked()
+                            {
+                                fog_state.brush_shape = shape;
+                            }
+                        }
+
+                        ui.add_space(8.0);
+
+                        match fog_state.brush_shape {
+                            FogBrushShape::Square => {
+                                ui.label("Size:");
+                                ui.add(
+                                    egui::DragValue::new(&mut fog_state.square_size)
+                                        .range(1..=20)
+                                        .speed(0.1)
+                                        .suffix(" cells"),
+                                )
+                                .on_hover_text("Width and height of the square, in cells");
+                            }
+                            FogBrushShape::Circle => {
+                                ui.label("Radius:");
+                                ui.add(
+                                    egui::DragValue::new(&mut fog_state.brush_size)
+                                        .range(0.5..=5.0)
+                                        .speed(0.1)
+                                        .suffix(" cells"),
+                                );
+                            }
+                        }
 
                         ui.add_space(12.0);
                         ui.separator();

@@ -14,7 +14,7 @@ A D&D 5E Virtual Tabletop (VTT) map editor built with Bevy 0.20 and bevy_egui 0.
 - **Notes and drawing** - Freehand drawing, straight lines, and text notes, seen only by the GM
 - **Measuring** - A ruler, spell templates (circle, cone, square, line), and pings, which players see too
 - **Undo/redo** - Every map edit: placing, moving, properties, deleting, notes, and fog
-- **Fog of War** - Reveal or cover with a brush or a rectangle of cells
+- **Fog of War** - Reveal or cover with a square or circular brush, or a rectangle of cells
 - **Grid system** - 70px grid with snap-to-grid placement (hold Ctrl for free placement)
 - **Live session mode** - The player view on a second monitor: frame it with the viewport, freeze it while you edit, black it out, or show it at table scale (1 cell = 1 inch)
 - **Scenes** - Keep several maps open and switch between them mid-session

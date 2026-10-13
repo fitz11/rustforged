@@ -6,7 +6,7 @@
 //!
 //! ## Tool Behavior
 //!
-//! - Left drag: the circular brush reveals cells
+//! - Left drag: the brush (a square of cells, or a circle) reveals cells
 //! - Right drag: the brush covers cells with fog again
 //! - Shift+drag (either button): reveal or cover a rectangle of cells; a Shift+click is a
 //!   one-cell rectangle
@@ -119,10 +119,51 @@ pub fn cells_in_rect(a: Vec2, b: Vec2, grid_size: f32) -> impl Iterator<Item = (
     (ax.min(bx)..=ax.max(bx)).flat_map(move |x| (ay.min(by)..=ay.max(by)).map(move |y| (x, y)))
 }
 
+/// Every cell in the `side` × `side` square of cells nearest `center`. The square lines
+/// up with the grid, so an even side is centered on the grid corner nearest `center`.
+pub fn cells_in_square(
+    center: Vec2,
+    side: u32,
+    grid_size: f32,
+) -> impl Iterator<Item = (i32, i32)> {
+    let (min_x, min_y) = square_min_cell(center, side, grid_size);
+    let side = side as i32;
+    (min_x..min_x + side).flat_map(move |x| (min_y..min_y + side).map(move |y| (x, y)))
+}
+
+/// The lowest cell of the square brush at `center`
+fn square_min_cell(center: Vec2, side: u32, grid_size: f32) -> (i32, i32) {
+    let min = (center / grid_size - Vec2::splat(side as f32 / 2.0)).round();
+    (min.x as i32, min.y as i32)
+}
+
+/// The Fog tool brush's shape
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FogBrushShape {
+    /// A square of whole cells
+    #[default]
+    Square,
+    Circle,
+}
+
+impl FogBrushShape {
+    pub const ALL: [Self; 2] = [Self::Square, Self::Circle];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Square => "Square",
+            Self::Circle => "Circle",
+        }
+    }
+}
+
 /// Resource for fog tool state
 #[derive(Resource)]
 pub struct FogState {
-    /// Brush radius in grid cells (e.g., 2.0 means 2 grid cells radius)
+    pub brush_shape: FogBrushShape,
+    /// Square brush side in grid cells
+    pub square_size: u32,
+    /// Circle brush radius in grid cells (e.g., 2.0 means 2 grid cells radius)
     pub brush_size: f32,
     /// The stroke in progress, if any
     pub stroke: Option<FogStroke>,
@@ -136,6 +177,8 @@ pub struct FogState {
 impl Default for FogState {
     fn default() -> Self {
         Self {
+            brush_shape: FogBrushShape::Square,
+            square_size: 4,
             brush_size: 2.0,
             stroke: None,
             editor_opacity: 0.6,
@@ -218,7 +261,14 @@ pub fn handle_fog(
         }
     }
 
-    let brush_radius = fog_state.brush_size * grid_size;
+    let cells: Vec<_> = match fog_state.brush_shape {
+        FogBrushShape::Square => {
+            cells_in_square(world_pos, fog_state.square_size, grid_size).collect()
+        }
+        FogBrushShape::Circle => {
+            cells_in_radius(world_pos, fog_state.brush_size * grid_size, grid_size)
+        }
+    };
     let Some(stroke) = fog_state.stroke.as_mut() else {
         return;
     };
@@ -226,10 +276,7 @@ pub fn handle_fog(
     // A rectangle is applied when it's released; the brush paints as it goes
     if stroke.rect_start.is_none() && mouse_button.pressed(stroke.button()) {
         let before = stroke.changed.len();
-        stroke.apply(
-            cells_in_radius(world_pos, brush_radius, grid_size),
-            fog_data.bypass_change_detection(),
-        );
+        stroke.apply(cells, fog_data.bypass_change_detection());
         if stroke.changed.len() != before {
             fog_data.set_changed();
             dirty_state.mark_dirty();
@@ -277,13 +324,27 @@ pub fn render_fog_brush_preview(
             theme::FOG_BRUSH_CELL_HIGHLIGHT,
         );
     } else {
-        // Circular brush mode: show brush circle
-        let brush_radius = fog_state.brush_size * grid_size;
-        gizmos.circle_2d(
-            Isometry2d::from_translation(world_pos),
-            brush_radius,
-            theme::FOG_BRUSH_CIRCLE,
-        );
+        match fog_state.brush_shape {
+            FogBrushShape::Square => {
+                // The cells the square brush covers
+                let side = fog_state.square_size;
+                let (x, y) = square_min_cell(world_pos, side, grid_size);
+                let size = Vec2::splat(side as f32 * grid_size);
+                let min = Vec2::new(x as f32, y as f32) * grid_size;
+                gizmos.rect_2d(
+                    Isometry2d::from_translation(min + size / 2.0),
+                    size,
+                    theme::FOG_BRUSH_CIRCLE,
+                );
+            }
+            FogBrushShape::Circle => {
+                gizmos.circle_2d(
+                    Isometry2d::from_translation(world_pos),
+                    fog_state.brush_size * grid_size,
+                    theme::FOG_BRUSH_CIRCLE,
+                );
+            }
+        }
     }
 }
 
@@ -297,6 +358,24 @@ mod tests {
             cells_in_rect(Vec2::new(75.0, 5.0), Vec2::new(-5.0, 140.0), 70.0).collect();
         assert_eq!(cells.len(), 3 * 3);
         assert!(cells.contains(&(-1, 0)) && cells.contains(&(1, 2)));
+    }
+
+    #[test]
+    fn test_cells_in_square_line_up_with_the_grid() {
+        // Even side: centered on the grid corner nearest the cursor, (10, 10) in cells
+        let cells: Vec<_> = cells_in_square(Vec2::new(10.3, 9.8) * 70.0, 4, 70.0).collect();
+        assert_eq!(cells.len(), 16);
+        assert!(cells.contains(&(8, 8)) && cells.contains(&(11, 11)));
+        assert!(!cells.contains(&(12, 12)));
+
+        // Odd side: centered on the cell under the cursor
+        let cells: Vec<_> = cells_in_square(Vec2::new(10.3, 10.6) * 70.0, 3, 70.0).collect();
+        assert_eq!(cells.len(), 9);
+        assert!(cells.contains(&(9, 9)) && cells.contains(&(11, 11)));
+
+        // Negative coordinates
+        let cells: Vec<_> = cells_in_square(Vec2::new(-0.5, -0.5) * 70.0, 1, 70.0).collect();
+        assert_eq!(cells, vec![(-1, -1)]);
     }
 
     #[test]
