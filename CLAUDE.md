@@ -75,7 +75,7 @@ The application uses Bevy's Entity Component System (ECS) with a plugin-based ar
 - `src/editor/selection/` - Selection, dragging, resize handles, box select, hit detection
 - `src/editor/annotations/` - Drawing, line, text annotation tools and rendering
 - `src/editor/history/` - Undo/redo system (`CommandHistory`, `RecordEditorCommand` message; Ctrl+Z / Ctrl+Y). `EditorCommand::{Add, Remove, Change, Fog}` cover every map edit
-- `src/editor/fog_overlay.rs` - Fog drawn as a texture, one texel per cell
+- `src/editor/fog_overlay.rs` - Fog drawn as 64×64-cell chunk sprites, one texel per cell; only chunks whose `FogOfWarData::chunk_revision` changed are redrawn
 - `src/editor/markings.rs` - Measure tool (ruler, spell templates) and Alt+click pings; drawn on render layers 0 and 3 so players see them, frozen or not
 - `src/map/map_data.rs` - MapData resource, SavedMap serialization
 - `src/map/layer.rs` - Layer enum with z-ordering and player visibility

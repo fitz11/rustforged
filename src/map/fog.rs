@@ -1,6 +1,35 @@
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Cells along each side of a fog chunk: fog is drawn, and its changes tracked, a chunk at
+/// a time
+pub const FOG_CHUNK_CELLS: i32 = 64;
+
+/// The chunk holding `cell`
+pub fn cell_chunk(cell: (i32, i32)) -> IVec2 {
+    IVec2::new(
+        cell.0.div_euclid(FOG_CHUNK_CELLS),
+        cell.1.div_euclid(FOG_CHUNK_CELLS),
+    )
+}
+
+/// Revisions are unique across every `FogOfWarData`, so a chunk drawn from one (the live
+/// fog, say) is known to be stale against another (a map loaded in its place).
+fn next_revision() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// A chunk that has had cells revealed since the fog was created or reset
+#[derive(Debug, Clone, Copy)]
+struct ChunkState {
+    /// Changes whenever a cell in the chunk does
+    revision: u64,
+    /// Revealed cells in the chunk
+    revealed: u32,
+}
 
 /// Runtime state for fog of war
 ///
@@ -8,17 +37,65 @@ use std::collections::{BTreeSet, HashSet};
 /// - Empty set = everything is fogged (default state)
 /// - Cells in the set are revealed (visible to players)
 /// - Reset fog = clear the set (everything becomes fogged again)
-#[derive(Resource, Debug, Clone, Default)]
+///
+/// Each chunk of cells has a revision, so whatever draws the fog redraws only the chunks
+/// that changed. A clone keeps the revisions: it shows the same fog.
+#[derive(Resource, Debug, Clone)]
 pub struct FogOfWarData {
     /// Set of revealed cell coordinates (grid indices)
     /// Empty = fully fogged, populated = those cells are revealed
-    pub revealed_cells: HashSet<(i32, i32)>,
+    revealed_cells: HashSet<(i32, i32)>,
+    /// Chunks changed since the fog was created or reset
+    chunks: HashMap<IVec2, ChunkState>,
+    /// The revision of every other chunk
+    base_revision: u64,
+}
+
+impl Default for FogOfWarData {
+    fn default() -> Self {
+        Self {
+            revealed_cells: HashSet::new(),
+            chunks: HashMap::new(),
+            base_revision: next_revision(),
+        }
+    }
 }
 
 impl FogOfWarData {
     /// Reset fog (hide everything) - just clears revealed cells
     pub fn reset(&mut self) {
         self.revealed_cells.clear();
+        self.chunks.clear();
+        self.base_revision = next_revision();
+    }
+
+    /// Every revealed cell, in no particular order
+    pub fn revealed_cells(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.revealed_cells.iter().copied()
+    }
+
+    /// Changes whenever a cell in `chunk` is revealed or covered, or the fog is replaced
+    pub fn chunk_revision(&self, chunk: IVec2) -> u64 {
+        self.chunks
+            .get(&chunk)
+            .map_or(self.base_revision, |state| state.revision)
+    }
+
+    /// Whether `chunk` has any revealed cells
+    pub fn chunk_has_revealed(&self, chunk: IVec2) -> bool {
+        self.chunks
+            .get(&chunk)
+            .is_some_and(|state| state.revealed > 0)
+    }
+
+    /// Records that a cell in `cell`'s chunk was revealed (+1) or covered (-1)
+    fn touch(&mut self, cell: (i32, i32), revealed_delta: i32) {
+        let state = self.chunks.entry(cell_chunk(cell)).or_insert(ChunkState {
+            revision: 0,
+            revealed: 0,
+        });
+        state.revision = next_revision();
+        state.revealed = state.revealed.saturating_add_signed(revealed_delta);
     }
 
     /// Reveal all cells (clear all fog) within given bounds
@@ -26,7 +103,7 @@ impl FogOfWarData {
     pub fn reveal_all(&mut self, min_cell: (i32, i32), max_cell: (i32, i32)) {
         for x in min_cell.0..=max_cell.0 {
             for y in min_cell.1..=max_cell.1 {
-                self.revealed_cells.insert((x, y));
+                self.reveal_cell((x, y));
             }
         }
     }
@@ -44,12 +121,16 @@ impl FogOfWarData {
 
     /// Add fog to a cell (hide it)
     pub fn fog_cell(&mut self, cell: (i32, i32)) {
-        self.revealed_cells.remove(&cell);
+        if self.revealed_cells.remove(&cell) {
+            self.touch(cell, -1);
+        }
     }
 
     /// Remove fog from a cell (reveal it)
     pub fn reveal_cell(&mut self, cell: (i32, i32)) {
-        self.revealed_cells.insert(cell);
+        if self.revealed_cells.insert(cell) {
+            self.touch(cell, 1);
+        }
     }
 
     /// Get the number of revealed cells
@@ -85,9 +166,11 @@ impl From<SavedFogOfWar> for FogOfWarData {
     fn from(saved: SavedFogOfWar) -> Self {
         // Maps from before the revealed-cells model listed fogged cells instead; that field
         // is ignored (the map bounds needed to invert it aren't known), so they open fogged.
-        Self {
-            revealed_cells: saved.revealed_cells.into_iter().collect(),
+        let mut fog = Self::default();
+        for cell in saved.revealed_cells {
+            fog.reveal_cell(cell);
         }
+        fog
     }
 }
 
@@ -133,7 +216,6 @@ mod tests {
     fn test_fog_of_war_data_default() {
         let fog = FogOfWarData::default();
         // Default is fully fogged (no revealed cells)
-        assert!(fog.revealed_cells.is_empty());
         assert!(!fog.has_revealed_cells());
     }
 
@@ -166,7 +248,6 @@ mod tests {
 
         // Reset clears all revealed cells
         fog.reset();
-        assert!(fog.revealed_cells.is_empty());
         assert!(!fog.has_revealed_cells());
     }
 
@@ -181,6 +262,51 @@ mod tests {
         assert!(!fog.is_cell_fogged((1, 1)));
         assert!(!fog.is_cell_fogged((2, 2)));
         assert!(fog.is_cell_fogged((3, 3))); // Outside the area
+    }
+
+    #[test]
+    fn test_cell_chunk_rounds_down() {
+        assert_eq!(cell_chunk((0, 63)), IVec2::new(0, 0));
+        assert_eq!(cell_chunk((64, -1)), IVec2::new(1, -1));
+        assert_eq!(cell_chunk((-64, -65)), IVec2::new(-1, -2));
+    }
+
+    #[test]
+    fn test_chunk_revisions_track_changes() {
+        let mut fog = FogOfWarData::default();
+        let chunk = IVec2::ZERO;
+        let other = IVec2::new(1, 0);
+        let start = fog.chunk_revision(chunk);
+        assert!(!fog.chunk_has_revealed(chunk));
+
+        fog.reveal_cell((3, 3));
+        let revealed = fog.chunk_revision(chunk);
+        assert_ne!(revealed, start);
+        assert!(fog.chunk_has_revealed(chunk));
+        assert_eq!(fog.chunk_revision(other), start);
+
+        // Revealing it again changes nothing
+        fog.reveal_cell((3, 3));
+        assert_eq!(fog.chunk_revision(chunk), revealed);
+
+        fog.fog_cell((3, 3));
+        assert_ne!(fog.chunk_revision(chunk), revealed);
+        assert!(!fog.chunk_has_revealed(chunk));
+
+        // A reset changes every chunk; a clone and the original agree until one changes
+        let before_reset = fog.chunk_revision(other);
+        fog.reset();
+        assert_ne!(fog.chunk_revision(other), before_reset);
+        let mut copy = fog.clone();
+        assert_eq!(copy.chunk_revision(chunk), fog.chunk_revision(chunk));
+        copy.reveal_cell((1, 1));
+        assert_ne!(copy.chunk_revision(chunk), fog.chunk_revision(chunk));
+
+        // Separate fogs never share a revision
+        assert_ne!(
+            FogOfWarData::default().chunk_revision(chunk),
+            FogOfWarData::default().chunk_revision(chunk)
+        );
     }
 
     #[test]

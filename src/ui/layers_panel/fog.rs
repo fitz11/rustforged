@@ -98,7 +98,7 @@ pub fn render_fog_controls(
         .clicked()
     {
         if armed {
-            let hidden: Vec<_> = fog_data.revealed_cells.iter().copied().collect();
+            let hidden: Vec<_> = fog_data.revealed_cells().collect();
             fog_data.reset();
             change.fog = EditorCommand::fog(Vec::new(), hidden);
             ui.data_mut(|d| d.remove::<f64>(confirm_id));

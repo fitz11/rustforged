@@ -227,8 +227,7 @@ mod tests {
         let mut app = freeze_test_app();
         app.world_mut()
             .resource_mut::<FogOfWarData>()
-            .revealed_cells
-            .insert((1, 1));
+            .reveal_cell((1, 1));
 
         app.world_mut().resource_mut::<LiveSessionState>().frozen = true;
         app.update();
@@ -236,8 +235,7 @@ mod tests {
         // Edit the live map after freezing
         app.world_mut()
             .resource_mut::<FogOfWarData>()
-            .revealed_cells
-            .insert((2, 2));
+            .reveal_cell((2, 2));
         app.world_mut().resource_mut::<MapData>().grid_visible = false;
 
         let frozen_view = app.world().resource::<FrozenPlayerView>();

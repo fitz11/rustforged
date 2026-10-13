@@ -124,6 +124,7 @@ impl Plugin for EditorPlugin {
             .add_message::<history::RecordEditorCommand>()
             .add_message::<selection::SelectionEdit>()
             .init_resource::<fog::FogState>()
+            .init_resource::<fog_overlay::FogOverlays>()
             .init_resource::<brush::BrushState>()
             // Register gizmo groups for editor-only rendering
             .init_gizmo_group::<annotations::AnnotationGizmoGroup>()
@@ -137,7 +138,6 @@ impl Plugin for EditorPlugin {
                     camera::spawn_camera,
                     annotations::configure_annotation_gizmos,
                     fog::configure_fog_gizmos,
-                    fog_overlay::spawn_fog_overlays,
                     selection::configure_selection_gizmos,
                     placement::spawn_placement_ghost,
                     grid::configure_grid_gizmos,
