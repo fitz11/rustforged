@@ -1,6 +1,6 @@
 [package]
 name = "rustforged"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "D&D 5E Virtual Tabletop map editor"
 repository = "https://github.com/fitz11/rustforged"

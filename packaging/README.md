@@ -125,7 +125,7 @@ there is no standalone `packager.toml`):
 ```toml
 [package]
 name = "rustforged"
-version = "0.1.2"                       # single source of truth for the release version
+version = "0.1.3"                       # single source of truth for the release version
 description = "D&D 5E Virtual Tabletop map editor"
 
 [package.metadata.packager]
