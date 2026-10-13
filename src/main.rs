@@ -94,7 +94,7 @@ fn main() {
     let mut app = App::new();
     // Library images load through `lib://`, which must exist before AssetPlugin builds
     assets::register_library_source(&mut app);
-    app.add_plugins(DefaultPlugins.set(WindowPlugin {
+    let mut plugins = DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
             title: "Rustforged VTT Editor".into(),
             name: Some(WINDOW_CLASS.into()),
@@ -104,14 +104,19 @@ fn main() {
         // Disable automatic window closing so we can prompt for unsaved changes
         close_when_requested: false,
         ..default()
-    }))
-    .add_plugins(EguiPlugin::default())
-    .add_plugins(config::ConfigPlugin)
-    .add_plugins(editor::EditorPlugin)
-    .add_plugins(assets::AssetLibraryPlugin)
-    .add_plugins(map::MapPlugin)
-    .add_plugins(session::LiveSessionPlugin)
-    .add_plugins(ui::UiPlugin)
-    .add_plugins(update::UpdateCheckerPlugin)
-    .run();
+    });
+    // Our own subscriber is already the global one; LogPlugin would fail to set its own
+    if _log_guard.is_some() {
+        plugins = plugins.disable::<bevy::log::LogPlugin>();
+    }
+    app.add_plugins(plugins)
+        .add_plugins(EguiPlugin::default())
+        .add_plugins(config::ConfigPlugin)
+        .add_plugins(editor::EditorPlugin)
+        .add_plugins(assets::AssetLibraryPlugin)
+        .add_plugins(map::MapPlugin)
+        .add_plugins(session::LiveSessionPlugin)
+        .add_plugins(ui::UiPlugin)
+        .add_plugins(update::UpdateCheckerPlugin)
+        .run();
 }
