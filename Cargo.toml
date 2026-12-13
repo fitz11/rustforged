@@ -60,7 +60,7 @@ keepawake = "0.6"
 # Content hashes: asset fingerprints for relinking, and noticing maps changed elsewhere
 blake3 = "1"
 # Verifying downloaded installers
-sha2 = "0.10"
+sha2 = "0.11"
 # Matching file names the same way on every platform
 unicode-normalization = "0.1"
 # Map, library and autosave-session ids

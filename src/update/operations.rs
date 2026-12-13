@@ -100,7 +100,11 @@ pub(super) fn copy_and_hash(
         writer.write_all(&buffer[..read])?;
     }
     writer.flush()?;
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
 }
 
 /// Download the installer to a temp file, keeping it only if it matches `expected_sha256`.
