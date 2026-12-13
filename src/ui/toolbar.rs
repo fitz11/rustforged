@@ -4,7 +4,7 @@ use bevy_egui::{EguiContexts, egui};
 use crate::editor::fog::{FogBrushShape, FogState};
 use crate::editor::markings::{MeasureShape, MeasureState};
 use crate::editor::{AnnotationSettings, CurrentTool, EditorTool, SelectedLayer};
-use crate::map::{Layer, MapData, MapDirtyState};
+use crate::map::{DEFAULT_GRID_SIZE, GRID_SIZE_RANGE, Layer, MapData, MapDirtyState};
 use crate::session::{LiveSessionState, MonitorSelectionDialog};
 
 use super::panel_layout::DockedPanel;
@@ -71,6 +71,39 @@ pub fn toolbar_ui(
                     .changed()
                 {
                     map_data.player_grid_visible = player_grid;
+                    dirty_state.mark_dirty();
+                }
+
+                // Cell size, for lining the grid up with a battlemap drawn at another scale
+                ui.add_space(8.0);
+                ui.label("Cell:");
+                let mut grid_size = map_data.grid_size;
+                if ui
+                    .add(
+                        egui::DragValue::new(&mut grid_size)
+                            .range(GRID_SIZE_RANGE)
+                            .speed(0.1)
+                            .max_decimals(2)
+                            .suffix(" px"),
+                    )
+                    .on_hover_text(
+                        "Size of a grid cell, to line the grid up with a battlemap's own. Drag \
+                         or type a value; fractional sizes are allowed. Revealed fog follows \
+                         the cells, so set this before revealing any.",
+                    )
+                    .changed()
+                    && grid_size != map_data.grid_size
+                {
+                    map_data.grid_size = grid_size;
+                    dirty_state.mark_dirty();
+                }
+                if map_data.grid_size != DEFAULT_GRID_SIZE
+                    && ui
+                        .small_button("↺")
+                        .on_hover_text(format!("Reset to {DEFAULT_GRID_SIZE} px"))
+                        .clicked()
+                {
+                    map_data.grid_size = DEFAULT_GRID_SIZE;
                     dirty_state.mark_dirty();
                 }
 

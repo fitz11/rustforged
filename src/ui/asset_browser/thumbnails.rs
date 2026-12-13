@@ -89,8 +89,13 @@ pub fn load_and_register_thumbnails(
 
     for path in to_register {
         if let Some(handle) = thumbnail_cache.thumbnails.get(&path) {
-            let texture_id = egui_textures.add_image(EguiTextureHandle::Weak(handle.id()));
-            thumbnail_cache.texture_ids.insert(path, texture_id);
+            let size = images
+                .get(handle)
+                .map(|image| image.size_f32())
+                .unwrap_or(Vec2::splat(crate::assets::THUMBNAIL_SIZE as f32));
+            let id = egui_textures.add_image(EguiTextureHandle::Weak(handle.id()));
+            let texture = bevy_egui::egui::load::SizedTexture::new(id, [size.x, size.y]);
+            thumbnail_cache.texture_ids.insert(path, texture);
         }
     }
 }
