@@ -18,7 +18,7 @@ mod update;
 use bevy::prelude::*;
 use bevy_egui::EguiPlugin;
 
-use constants::{DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH};
+use constants::{DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH, WINDOW_CLASS};
 
 /// Set up file logging for debug builds
 #[cfg(debug_assertions)]
@@ -97,6 +97,7 @@ fn main() {
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
             title: "Rustforged VTT Editor".into(),
+            name: Some(WINDOW_CLASS.into()),
             resolution: (DEFAULT_WINDOW_WIDTH as u32, DEFAULT_WINDOW_HEIGHT as u32).into(),
             ..default()
         }),

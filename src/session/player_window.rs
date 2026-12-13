@@ -82,6 +82,7 @@ fn create_platform_window(monitor_info: &super::state::MonitorInfo) -> Window {
 
         Window {
             title: "Player View".into(),
+            name: Some(crate::constants::WINDOW_CLASS.into()),
             decorations: false,
             resizable: false,
             mode: WindowMode::Windowed,
@@ -103,6 +104,7 @@ fn create_platform_window(monitor_info: &super::state::MonitorInfo) -> Window {
         };
         Window {
             title: "Player View".into(),
+            name: Some(crate::constants::WINDOW_CLASS.into()),
             decorations: false,
             mode,
             // Keyboard focus stays in the editor (see keep_focus_in_editor)
