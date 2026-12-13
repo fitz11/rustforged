@@ -68,7 +68,7 @@ uuid = { version = "1", features = ["v4"] }
 # Saying which computer last saved a map
 gethostname = "1"
 # Noticing library changes on disk
-notify-debouncer-full = "0.7"
+notify-debouncer-full = "0.8"
 # Atomic writes
 tempfile = "3"
 
