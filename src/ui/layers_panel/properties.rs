@@ -67,12 +67,6 @@ pub fn render_properties(
     context: &PropertiesContext,
     grid_size: f32,
 ) -> PropertiesOutput {
-    ui.add_space(4.0);
-    ui.label(egui::RichText::new("Properties").heading().size(18.0));
-    ui.add_space(4.0);
-    ui.separator();
-    ui.add_space(4.0);
-
     let selected_count = selected_query.iter().count();
     let mut output = PropertiesOutput::default();
 

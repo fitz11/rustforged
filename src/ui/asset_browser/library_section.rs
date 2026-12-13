@@ -4,14 +4,10 @@ use bevy::prelude::*;
 use bevy::tasks::IoTaskPool;
 use bevy_egui::egui;
 
-use crate::assets::{
-    AssetLibrary, ThumbnailCache, create_and_open_library, open_library_directory,
-};
+use crate::assets::{AssetLibrary, create_and_open_library, open_library_directory};
 
-use super::assets_section::render_assets_buttons;
 use super::library_ops::{export_library_to_zip, import_destination, import_library_from_zip};
-use super::maps_section::render_maps_section;
-use super::state::{AssetBrowserState, DialogStates, MapResources, ZipJob, ZipJobKind};
+use super::state::{AssetBrowserState, ZipJob, ZipJobKind};
 use crate::common::poll_task;
 
 /// Poll all pending async file dialog tasks and handle their results.
@@ -132,36 +128,12 @@ pub(super) fn poll_file_dialog_tasks(
     }
 }
 
-/// Render the library management section.
+/// Render the library management section: the library's path and its buttons.
 pub(super) fn render_library_section(
     ui: &mut egui::Ui,
     library: &mut AssetLibrary,
     browser_state: &mut AssetBrowserState,
-    dialogs: &mut DialogStates,
-    map_res: &mut MapResources,
-    _thumbnail_cache: &mut ThumbnailCache,
 ) {
-    // Poll pending async file dialog tasks before rendering buttons
-    poll_file_dialog_tasks(library, browser_state);
-
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        let toggle_text = if browser_state.library_expanded {
-            "v"
-        } else {
-            ">"
-        };
-        if ui.button(toggle_text).clicked() {
-            browser_state.library_expanded = !browser_state.library_expanded;
-        }
-        ui.label(
-            egui::RichText::new(&library.metadata.name)
-                .heading()
-                .size(18.0),
-        );
-    });
-    ui.add_space(2.0);
-
     // Show current library path (truncated if too long)
     let path_str = library.library_path.to_string_lossy();
     let display_path = if path_str.len() > 30 {
@@ -171,23 +143,9 @@ pub(super) fn render_library_section(
     };
     ui.label(egui::RichText::new(display_path).small().weak())
         .on_hover_text(&*path_str);
-
-    // Show error if any
-    if let Some(ref error) = library.error {
-        ui.colored_label(egui::Color32::RED, egui::RichText::new(error).small());
-    }
-
-    // Library management and subsections (shown when expanded)
-    if browser_state.library_expanded {
-        ui.add_space(6.0);
-        render_library_buttons(ui, library, browser_state);
-        render_export_import_buttons(ui, library, browser_state);
-        ui.add_space(10.0);
-        render_maps_section(ui, library, browser_state, map_res);
-        ui.add_space(10.0);
-        render_assets_buttons(ui, library, dialogs);
-        ui.add_space(6.0);
-    }
+    ui.add_space(6.0);
+    render_library_buttons(ui, library, browser_state);
+    render_export_import_buttons(ui, library, browser_state);
 }
 
 /// Render library management buttons (Open, Refresh, New, Rename).

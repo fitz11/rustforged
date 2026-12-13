@@ -16,11 +16,6 @@ pub fn render_layers(
     show_fog_in_editor: &mut bool,
 ) -> bool {
     let mut changed = false;
-    ui.add_space(4.0);
-    ui.label(egui::RichText::new("Layers").heading().size(18.0));
-    ui.add_space(4.0);
-    ui.separator();
-    ui.add_space(4.0);
 
     for layer in Layer::all().iter().rev() {
         if let Some(layer_data) = map_data.layer_mut(*layer) {

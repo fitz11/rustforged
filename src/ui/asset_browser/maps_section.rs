@@ -18,9 +18,6 @@ pub(super) fn render_maps_section(
     browser_state: &mut AssetBrowserState,
     map_res: &mut MapResources,
 ) {
-    ui.label(egui::RichText::new("Maps").size(13.0).strong());
-    ui.separator();
-
     // Show open maps with unsaved indicators
     let mut map_to_switch: Option<u64> = None;
     let mut map_to_close: Option<u64> = None;

@@ -73,6 +73,157 @@ impl DockedPanel for egui::Panel {
     }
 }
 
+/// Which edge of the window a collapsible side panel docks against.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PanelEdge {
+    Left,
+    Right,
+}
+
+/// Width of a collapsed side panel: just room for its expand button.
+const COLLAPSED_WIDTH: f32 = 20.0;
+/// Size of the collapse/expand button.
+const EDGE_BUTTON_SIZE: egui::Vec2 = egui::vec2(14.0, 44.0);
+
+/// Shows a docked side panel that the user can collapse to a thin strip. While open, a
+/// small button on its inner edge (halfway down) collapses it; while collapsed, the strip
+/// shows a button at the same height to open it again. `add_contents` only runs while the
+/// panel is open. egui remembers which panels are collapsed, by `id`.
+pub fn show_collapsible_side_panel<R>(
+    ctx: &egui::Context,
+    edge: PanelEdge,
+    id: &str,
+    default_size: f32,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> Option<R> {
+    let panel_id = egui::Id::new(id);
+    let collapsed_id = panel_id.with("collapsed");
+    let collapsed = ctx.data(|d| d.get_temp::<bool>(collapsed_id).unwrap_or(false));
+    let new_panel = |id: egui::Id| match edge {
+        PanelEdge::Left => egui::Panel::left(id),
+        PanelEdge::Right => egui::Panel::right(id),
+    };
+    // The arrow points the way the panel will move: toward its edge to collapse
+    let collapse_points_left = edge == PanelEdge::Left;
+
+    if collapsed {
+        new_panel(panel_id.with("strip"))
+            .exact_size(COLLAPSED_WIDTH)
+            .resizable(false)
+            .frame(egui::Frame::side_top_panel(&ctx.global_style()).inner_margin(3))
+            .show_docked(ctx, |ui| {
+                ui.add_space(((ui.available_height() - EDGE_BUTTON_SIZE.y) / 2.0).max(0.0));
+                ui.vertical_centered(|ui| {
+                    if edge_button(ui, !collapse_points_left)
+                        .on_hover_text("Show panel")
+                        .clicked()
+                    {
+                        ctx.data_mut(|d| d.insert_temp(collapsed_id, false));
+                    }
+                });
+            });
+        return None;
+    }
+
+    let response = new_panel(panel_id)
+        .default_size(default_size)
+        .show_docked(ctx, add_contents);
+
+    // The collapse button sits just outside the panel's inner edge, over the canvas
+    let rect = response.response.rect;
+    let x = match edge {
+        PanelEdge::Left => rect.max.x,
+        PanelEdge::Right => rect.min.x - EDGE_BUTTON_SIZE.x,
+    };
+    egui::Area::new(panel_id.with("collapse_button"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(egui::pos2(x, rect.center().y - EDGE_BUTTON_SIZE.y / 2.0))
+        .show(ctx, |ui| {
+            if edge_button(ui, collapse_points_left)
+                .on_hover_text("Hide panel")
+                .clicked()
+            {
+                ctx.data_mut(|d| d.insert_temp(collapsed_id, true));
+            }
+        });
+    Some(response.inner)
+}
+
+/// A narrow tab-like button with an arrow pointing left or right.
+fn edge_button(ui: &mut egui::Ui, points_left: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(EDGE_BUTTON_SIZE, egui::Sense::click());
+    let visuals = ui.style().interact(&response);
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        3.0,
+        visuals.weak_bg_fill,
+        visuals.bg_stroke,
+        egui::StrokeKind::Inside,
+    );
+    let c = rect.center();
+    let (dx, dy) = (3.0, 5.0);
+    let points = if points_left {
+        vec![
+            egui::pos2(c.x - dx, c.y),
+            egui::pos2(c.x + dx, c.y - dy),
+            egui::pos2(c.x + dx, c.y + dy),
+        ]
+    } else {
+        vec![
+            egui::pos2(c.x + dx, c.y),
+            egui::pos2(c.x - dx, c.y - dy),
+            egui::pos2(c.x - dx, c.y + dy),
+        ]
+    };
+    painter.add(egui::Shape::convex_polygon(
+        points,
+        visuals.fg_stroke.color,
+        egui::Stroke::NONE,
+    ));
+    response
+}
+
+/// Shows a side panel's contents: `footer` pinned to the bottom, and `body` above it in a
+/// scroll area, so a panel taller than the window can still be scrolled through.
+pub fn scrolling_panel_body<R>(
+    ui: &mut egui::Ui,
+    id: &str,
+    footer: impl FnOnce(&mut egui::Ui),
+    body: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    egui::Panel::bottom(egui::Id::new(id).with("footer"))
+        .frame(egui::Frame::NONE)
+        .show_separator_line(false)
+        .show(ui, footer);
+    egui::ScrollArea::vertical()
+        .id_salt(id)
+        .auto_shrink(false)
+        .show(ui, body)
+        .inner
+}
+
+/// A collapsible section of a side panel, under a heading. It starts open; egui remembers
+/// whether it was collapsed by `id`. Returns `None` while collapsed (the body isn't drawn).
+pub fn panel_section<R>(
+    ui: &mut egui::Ui,
+    id: &str,
+    title: impl Into<String>,
+    body: impl FnOnce(&mut egui::Ui) -> R,
+) -> Option<R> {
+    ui.add_space(4.0);
+    let response = egui::CollapsingHeader::new(egui::RichText::new(title).heading().size(18.0))
+        .id_salt(("panel_section", id))
+        .default_open(true)
+        .show_unindented(ui, |ui| {
+            ui.separator();
+            ui.add_space(4.0);
+            body(ui)
+        });
+    ui.add_space(4.0);
+    response.body_returned
+}
+
 /// The map canvas: the part of the window the panels left in the last pass, in egui
 /// points (the window's logical pixels).
 pub fn canvas_rect(ctx: &egui::Context) -> Option<egui::Rect> {
@@ -141,5 +292,37 @@ mod tests {
         let ctx = egui::Context::default();
         run_pass(&ctx, egui::pos2(600.0, 500.0));
         assert!(!is_pointer_over_ui(&ctx));
+    }
+
+    #[test]
+    fn test_collapsed_side_panel_leaves_a_thin_strip() {
+        let ctx = egui::Context::default();
+        let pass = |ctx: &egui::Context| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1000.0, 800.0),
+                )),
+                ..Default::default()
+            };
+            let mut shown = false;
+            let mut output = ctx.run_ui(input, |_| {
+                shown = show_collapsible_side_panel(ctx, PanelEdge::Left, "side", 200.0, |ui| {
+                    ui.label("contents")
+                })
+                .is_some();
+            });
+            output.textures_delta.clear();
+            (shown, canvas_rect(ctx).unwrap())
+        };
+
+        let (shown, canvas) = pass(&ctx);
+        assert!(shown);
+        assert!(canvas.min.x > 2.0 * COLLAPSED_WIDTH, "{canvas:?}");
+
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("side").with("collapsed"), true));
+        let (shown, canvas) = pass(&ctx);
+        assert!(!shown);
+        assert!((canvas.min.x - COLLAPSED_WIDTH).abs() <= 1.0, "{canvas:?}");
     }
 }

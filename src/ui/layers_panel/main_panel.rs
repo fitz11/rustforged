@@ -11,7 +11,9 @@ use crate::editor::history::{EditorCommand, MapObject, RecordEditorCommand};
 use crate::editor::params::MapExtent;
 use crate::map::{FogOfWarData, MapData, MapDirtyState};
 use crate::session::LiveSessionState;
-use crate::ui::panel_layout::DockedPanel;
+use crate::ui::panel_layout::{
+    PanelEdge, panel_section, scrolling_panel_body, show_collapsible_side_panel,
+};
 
 use super::HelpWindowState;
 use super::fog::render_fog_controls;
@@ -45,78 +47,104 @@ pub fn layers_panel_ui(
 ) -> Result {
     let mut properties = PropertiesOutput::default();
 
-    egui::Panel::right("layers_panel")
-        .default_size(200.0)
-        .show_docked(contexts.ctx_mut()?, |ui| {
-            // Edit through bypass_change_detection so these resources only count as changed
-            // (for change detection, e.g. layer visibility) when the user changed something.
-            // Layers section
-            let layers_changed = render_layers(
+    show_collapsible_side_panel(
+        contexts.ctx_mut()?,
+        PanelEdge::Right,
+        "layers_panel",
+        200.0,
+        |ui| {
+            scrolling_panel_body(
                 ui,
-                map_data.bypass_change_detection(),
-                &mut fog_state.show_in_editor,
+                "layers_panel_scroll",
+                |ui| {
+                    // Help button and version, pinned to the bottom
+                    ui.vertical_centered(|ui| {
+                        ui.add_space(4.0);
+                        if ui
+                            .add_sized([120.0, 28.0], egui::Button::new("Help (H)"))
+                            .clicked()
+                        {
+                            help_state.is_open = true;
+                        }
+                        ui.add_space(4.0);
+                        ui.weak(format!("v{}", crate::update::CURRENT_VERSION));
+                        ui.add_space(8.0);
+                    });
+                },
+                |ui| {
+                    // Edit through bypass_change_detection so these resources only count as
+                    // changed (for change detection, e.g. layer visibility) when the user
+                    // changed something.
+                    let layers_changed = panel_section(ui, "layers", "Layers", |ui| {
+                        render_layers(
+                            ui,
+                            map_data.bypass_change_detection(),
+                            &mut fog_state.show_in_editor,
+                        )
+                    })
+                    .unwrap_or_default();
+
+                    let fog_change = panel_section(ui, "fog", "Fog of War", |ui| {
+                        render_fog_controls(
+                            ui,
+                            map_data.bypass_change_detection(),
+                            fog_data.bypass_change_detection(),
+                            map_extent.0,
+                        )
+                    })
+                    .unwrap_or_default();
+                    if layers_changed || fog_change.map {
+                        map_data.set_changed();
+                        dirty_state.mark_dirty();
+                    }
+                    if let Some(command) = fog_change.fog {
+                        fog_data.set_changed();
+                        dirty_state.mark_dirty();
+                        edit_events.1.write(RecordEditorCommand { command });
+                    }
+
+                    let grid_size = map_data.grid_size;
+                    properties = panel_section(ui, "properties", "Properties", |ui| {
+                        render_properties(ui, &mut selected_query, &properties_context, grid_size)
+                    })
+                    .unwrap_or_default();
+
+                    if session_state.is_active {
+                        // The player screen's width, remembered per monitor
+                        let monitor = session_state
+                            .selected_monitor
+                            .as_ref()
+                            .map(|m| m.name.clone())
+                            .unwrap_or_default();
+                        let mut screen_width =
+                            config.data.screen_widths_inches.get(&monitor).copied();
+                        let before = screen_width;
+                        let changed = panel_section(ui, "live_session", "Live Session", |ui| {
+                            render_session_controls(
+                                ui,
+                                session_state.bypass_change_detection(),
+                                config.data.move_player_view_while_frozen,
+                                &mut screen_width,
+                                map_data.grid_size,
+                            )
+                        });
+                        if changed == Some(true) {
+                            session_state.set_changed();
+                        }
+                        if screen_width != before {
+                            match screen_width {
+                                Some(inches) => {
+                                    config.data.screen_widths_inches.insert(monitor, inches)
+                                }
+                                None => config.data.screen_widths_inches.remove(&monitor),
+                            };
+                            save_config.write(SaveConfigRequest);
+                        }
+                    }
+                },
             );
-
-            // Fog of War controls
-            let fog_change = render_fog_controls(
-                ui,
-                map_data.bypass_change_detection(),
-                fog_data.bypass_change_detection(),
-                map_extent.0,
-            );
-            if layers_changed || fog_change.map {
-                map_data.set_changed();
-                dirty_state.mark_dirty();
-            }
-            if let Some(command) = fog_change.fog {
-                fog_data.set_changed();
-                dirty_state.mark_dirty();
-                edit_events.1.write(RecordEditorCommand { command });
-            }
-
-            // Properties section
-            let grid_size = map_data.grid_size;
-            properties = render_properties(ui, &mut selected_query, &properties_context, grid_size);
-
-            // Live Session controls (when active)
-            // The player screen's width, remembered per monitor
-            let monitor = session_state
-                .selected_monitor
-                .as_ref()
-                .map(|m| m.name.clone())
-                .unwrap_or_default();
-            let mut screen_width = config.data.screen_widths_inches.get(&monitor).copied();
-            let before = screen_width;
-            if render_session_controls(
-                ui,
-                session_state.bypass_change_detection(),
-                config.data.move_player_view_while_frozen,
-                &mut screen_width,
-                map_data.grid_size,
-            ) {
-                session_state.set_changed();
-            }
-            if screen_width != before {
-                match screen_width {
-                    Some(inches) => config.data.screen_widths_inches.insert(monitor, inches),
-                    None => config.data.screen_widths_inches.remove(&monitor),
-                };
-                save_config.write(SaveConfigRequest);
-            }
-
-            // Help button and version (bottom center)
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
-                ui.add_space(8.0);
-                ui.weak(format!("v{}", crate::update::CURRENT_VERSION));
-                ui.add_space(4.0);
-                if ui
-                    .add_sized([120.0, 28.0], egui::Button::new("Help (H)"))
-                    .clicked()
-                {
-                    help_state.is_open = true;
-                }
-            });
-        });
+        },
+    );
     if let Some(request) = properties.relink {
         retarget_events.write(request);
     }

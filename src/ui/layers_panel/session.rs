@@ -6,7 +6,7 @@ use bevy::math::Vec2;
 
 use crate::session::LiveSessionState;
 
-/// Renders the Live Session controls section when a session is active. Returns true if
+/// Renders the Live Session controls (shown while a session is active). Returns true if
 /// the user changed anything.
 ///
 /// `move_while_frozen` is the setting that lets viewport moves reach players
@@ -19,18 +19,7 @@ pub fn render_session_controls(
     screen_width: &mut Option<f32>,
     grid_size: f32,
 ) -> bool {
-    if !session_state.is_active {
-        return false;
-    }
     let mut changed = false;
-
-    ui.add_space(12.0);
-    ui.separator();
-    ui.add_space(4.0);
-    ui.label(egui::RichText::new("Live Session").heading().size(18.0));
-    ui.add_space(4.0);
-    ui.separator();
-    ui.add_space(4.0);
 
     if let Some(ref monitor) = session_state.selected_monitor {
         ui.label(egui::RichText::new(format!("Monitor: {}", monitor.name)).size(13.0));
