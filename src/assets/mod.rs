@@ -90,6 +90,7 @@ impl Plugin for AssetLibraryPlugin {
                     (
                         watcher::watch_library_root,
                         watcher::process_library_changes,
+                        watcher::rescan_when_unwatched,
                     )
                         .chain(),
                     (cache::open_library_cache, cache::save_fingerprint_cache).chain(),

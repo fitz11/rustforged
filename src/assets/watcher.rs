@@ -9,10 +9,15 @@
 //!   react;
 //! - a changed library manifest reloads the library name.
 //!
-//! Sync clients' temp and bookkeeping files are ignored. If the folder can't be watched,
-//! the library still works and the user refreshes by hand.
+//! Sync clients' temp and bookkeeping files are ignored.
+//!
+//! Some folders never report changes even though watching them works: network shares,
+//! rclone or WebDAV mounts, some Linux sync setups. So the library is also rescanned when
+//! the editor window comes back to the front, and once a minute when the folder can't be
+//! watched at all.
 
 use bevy::prelude::*;
+use bevy::window::{PrimaryWindow, WindowFocused};
 use notify_debouncer_full::notify::{EventKind, RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{DebounceEventResult, Debouncer, RecommendedCache, new_debouncer};
 use std::collections::BTreeSet;
@@ -22,11 +27,18 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use super::manifest::{LIBRARY_MANIFEST_FILE, load_library_metadata};
-use super::{AssetLibrary, RefreshAssetLibrary, library_asset_path};
+use super::{AssetLibrary, RefreshAssetLibrary};
+use crate::map::OpenMaps;
 
 /// How long a path must be quiet before its change is reported. Sync clients often write
 /// a file in several steps.
 const DEBOUNCE: Duration = Duration::from_millis(750);
+
+/// Least time between rescans when the editor window comes to the front
+const FOCUS_RESCAN_SECONDS: f64 = 10.0;
+
+/// Time between rescans of a library whose folder can't be watched
+const UNWATCHED_RESCAN_SECONDS: f64 = 60.0;
 
 /// Message sent when map files in the library's maps/ folder changed on disk.
 #[derive(Message)]
@@ -59,6 +71,14 @@ fn start_watching(root: &Path) -> notify_debouncer_full::notify::Result<WatchSta
         _debouncer: debouncer,
         events,
     })
+}
+
+impl LibraryWatcher {
+    /// Whether the folder at `root` is being watched
+    fn is_watching(&self, root: &Path) -> bool {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.as_ref().is_some_and(|s| s.root == root)
+    }
 }
 
 /// System that (re)starts the watcher whenever a different library is opened.
@@ -184,7 +204,6 @@ impl WatchState {
 pub fn process_library_changes(
     watcher: Res<LibraryWatcher>,
     mut library: ResMut<AssetLibrary>,
-    asset_server: Res<AssetServer>,
     mut refresh_events: MessageWriter<RefreshAssetLibrary>,
     mut map_events: MessageWriter<MapFilesChanged>,
 ) {
@@ -201,11 +220,7 @@ pub fn process_library_changes(
 
     if !changes.assets.is_empty() {
         debug!("Library assets changed on disk: {:?}", changes.assets);
-        // Reloads only what's loaded, so placed items pick up edited images. Thumbnails
-        // notice the new file stamps after the rescan.
-        for path in &changes.assets {
-            asset_server.reload(library_asset_path(path));
-        }
+        // The rescan reloads images whose files changed, and thumbnails notice new stamps
         refresh_events.write(RefreshAssetLibrary);
     }
 
@@ -229,6 +244,55 @@ pub fn process_library_changes(
     }
 }
 
+/// Whether to rescan, `since_last` seconds after the last rescan
+fn rescan_due(since_last: f64, focus_gained: bool, watching: bool) -> bool {
+    (focus_gained && since_last >= FOCUS_RESCAN_SECONDS)
+        || (!watching && since_last >= UNWATCHED_RESCAN_SECONDS)
+}
+
+/// System that rescans the library, and checks open maps against their files, when the
+/// editor window comes to the front (at most every [`FOCUS_RESCAN_SECONDS`]), and every
+/// [`UNWATCHED_RESCAN_SECONDS`] while the folder can't be watched. Catches changes the
+/// watcher never heard about. The rescan runs in the background and reads only folder
+/// listings and file metadata.
+#[allow(clippy::too_many_arguments)]
+pub fn rescan_when_unwatched(
+    mut focus_events: MessageReader<WindowFocused>,
+    primary: Query<(), With<PrimaryWindow>>,
+    time: Res<Time<Real>>,
+    watcher: Res<LibraryWatcher>,
+    library: Res<AssetLibrary>,
+    open_maps: Res<OpenMaps>,
+    mut last_rescan: Local<Option<f64>>,
+    mut refresh_events: MessageWriter<RefreshAssetLibrary>,
+    mut map_events: MessageWriter<MapFilesChanged>,
+) {
+    let focus_gained = focus_events
+        .read()
+        .any(|e| e.focused && primary.contains(e.window));
+    let now = time.elapsed_secs_f64();
+    // Opening the app counts as a scan: it just read the library
+    let last = *last_rescan.get_or_insert(now);
+    if !rescan_due(
+        now - last,
+        focus_gained,
+        watcher.is_watching(&library.library_path),
+    ) {
+        return;
+    }
+    *last_rescan = Some(now);
+    debug!("Rescanning library (focus gained: {})", focus_gained);
+    refresh_events.write(RefreshAssetLibrary);
+    // The map list is read again, and the open map compared with its file
+    map_events.write(MapFilesChanged {
+        paths: open_maps
+            .maps
+            .values()
+            .filter_map(|m| m.path.clone())
+            .collect(),
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,6 +303,20 @@ mod tests {
             changes.add(Path::new(path));
         }
         changes
+    }
+
+    #[test]
+    fn test_rescan_on_focus_at_most_every_few_seconds() {
+        assert!(rescan_due(FOCUS_RESCAN_SECONDS, true, true));
+        assert!(!rescan_due(FOCUS_RESCAN_SECONDS - 1.0, true, true));
+        // A watched library isn't rescanned without focus coming back
+        assert!(!rescan_due(UNWATCHED_RESCAN_SECONDS * 10.0, false, true));
+    }
+
+    #[test]
+    fn test_unwatched_library_is_rescanned_regularly() {
+        assert!(!rescan_due(UNWATCHED_RESCAN_SECONDS - 1.0, false, false));
+        assert!(rescan_due(UNWATCHED_RESCAN_SECONDS, false, false));
     }
 
     #[test]

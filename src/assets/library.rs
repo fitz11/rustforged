@@ -449,20 +449,49 @@ pub struct LibraryRescan {
     again: bool,
 }
 
-/// Rescans the library on the IoTaskPool when asked (the Refresh button, or the watcher
-/// seeing files change), so a big or slow synced library doesn't stall the editor.
+/// Library-relative paths of assets in both scans whose file changed in between.
+fn changed_files(old: &[LibraryAsset], new: &[LibraryAsset]) -> Vec<String> {
+    let old: HashMap<&str, FileStamp> = old.iter().map(|a| (a.path.as_str(), a.stamp)).collect();
+    new.iter()
+        .filter(|a| {
+            old.get(a.path.as_str())
+                .is_some_and(|stamp| *stamp != a.stamp)
+        })
+        .map(|a| a.path.clone())
+        .collect()
+}
+
+/// Whether two scans found the same files, unchanged.
+fn same_files(old: &[LibraryAsset], new: &[LibraryAsset]) -> bool {
+    old.len() == new.len()
+        && old
+            .iter()
+            .zip(new)
+            .all(|(a, b)| a.path == b.path && a.stamp == b.stamp)
+}
+
+/// Rescans the library on the IoTaskPool when asked (the Refresh button, the watcher seeing
+/// files change, or the window coming to the front), so a big or slow synced library
+/// doesn't stall the editor. Images whose files changed are reloaded, so placed items show
+/// the new version.
 pub fn refresh_asset_library(
     mut events: MessageReader<RefreshAssetLibrary>,
     mut library: ResMut<AssetLibrary>,
     mut rescan: ResMut<LibraryRescan>,
+    asset_server: Res<AssetServer>,
 ) {
     let requested = events.read().count() > 0;
 
     if let Some((path, task)) = rescan.task.as_mut()
         && let Some(assets) = poll_task(task)
     {
-        // A scan of a library that's no longer open is dropped
-        if *path == library.library_path {
+        // A scan of a library that's no longer open is dropped. One that found nothing new
+        // leaves the library alone, so the panels don't rebuild for nothing.
+        if *path == library.library_path && !same_files(&library.assets, &assets) {
+            // Reloads only images that are loaded
+            for changed in changed_files(&library.assets, &assets) {
+                asset_server.reload(library_asset_path(&changed));
+            }
             library.set_assets(assets);
             info!("Refreshed asset library: {} assets", library.assets.len());
         }
@@ -565,6 +594,7 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
         let mut library = AssetLibrary::default();
         library.set_library_path(dir.path().to_path_buf());
         app.insert_resource(library)
@@ -585,5 +615,33 @@ mod tests {
         let library = app.world().resource::<AssetLibrary>();
         assert_eq!(library.assets.len(), 1);
         assert_eq!(library.assets[0].path, "orc.png");
+    }
+
+    fn asset(path: &str, size: u64) -> LibraryAsset {
+        LibraryAsset {
+            name: path.to_string(),
+            path: path.to_string(),
+            folder_path: String::new(),
+            extension: "png".to_string(),
+            full_path: PathBuf::from(path),
+            stamp: FileStamp {
+                size,
+                modified_ns: Some(1),
+            },
+        }
+    }
+
+    #[test]
+    fn test_rescan_finds_changed_files() {
+        let old = [asset("orc.png", 1), asset("elf.png", 1)];
+        let new = [
+            asset("orc.png", 2),
+            asset("elf.png", 1),
+            asset("new.png", 1),
+        ];
+
+        assert_eq!(changed_files(&old, &new), ["orc.png"]);
+        assert!(!same_files(&old, &new));
+        assert!(same_files(&old, &old.clone()));
     }
 }
