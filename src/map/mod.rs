@@ -10,8 +10,8 @@ pub use fog::{
 };
 pub use layer::{Layer, render_layer};
 pub use map_data::{
-    MAP_FORMAT_VERSION, MapData, SavedAnnotations, SavedLine, SavedMap, SavedPath, SavedPlacedItem,
-    SavedTextBox,
+    DEFAULT_GRID_SIZE, GRID_SIZE_RANGE, MAP_FORMAT_VERSION, MapData, SavedAnnotations, SavedLine,
+    SavedMap, SavedPath, SavedPlacedItem, SavedTextBox,
 };
 pub use persistence::{
     AsyncMapOperation, CurrentMapFile, LoadMapRequest, MapAssetReport, MapChangedOnDisk,
