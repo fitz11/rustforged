@@ -1,11 +1,15 @@
 {
-  "version": "0.1.2",
-  "release_url": "https://github.com/fitz11/rustforged/releases/tag/v0.1.2",
+  "version": "0.1.3",
+  "release_url": "https://github.com/fitz11/rustforged/releases/tag/v0.1.3",
   "release_notes": "See the release page for full release notes.",
   "assets": {
-    "windows-x64": "https://github.com/fitz11/rustforged/releases/download/v0.1.2/rustforged_0.1.2_x64_en-US.msi",
-    "windows-arm64": "https://github.com/fitz11/rustforged/releases/download/v0.1.2/rustforged_0.1.2_arm64-setup.exe",
-    "macos-aarch64": "https://github.com/fitz11/rustforged/releases/download/v0.1.2/Rustforged_0.1.2_aarch64.dmg",
-    "macos-x86_64": "https://github.com/fitz11/rustforged/releases/download/v0.1.2/Rustforged_0.1.2_x64.dmg"
+    "windows-x64": "https://github.com/fitz11/rustforged/releases/download/v0.1.3/rustforged_0.1.3_x64_en-US.msi",
+    "macos-aarch64": "https://github.com/fitz11/rustforged/releases/download/v0.1.3/Rustforged_0.1.3_aarch64.dmg",
+    "macos-x86_64": "https://github.com/fitz11/rustforged/releases/download/v0.1.3/Rustforged_0.1.3_x64.dmg"
+  },
+  "checksums": {
+    "windows-x64": "sha256:59ab2e2e702318ab57b30e816f03eb54a27e2f0b4a9973e6c472758e6d0f45cf",
+    "macos-aarch64": "sha256:63c152164d048c58ff0534cc826a62af4ca9a95e025c3b6dd21a7e136b19deeb",
+    "macos-x86_64": "sha256:704c13d3213ba08cd1a2b7287ae152b174c08366ccd8387293e1d7822e6b0c8e"
   }
 }
