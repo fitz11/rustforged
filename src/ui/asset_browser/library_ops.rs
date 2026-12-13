@@ -124,6 +124,9 @@ pub fn import_library_from_zip(zip_path: &Path, dest_path: &Path) -> Result<(), 
         let entry = archive
             .by_index(i)
             .map_err(|e| format!("Failed to read zip entry: {}", e))?;
+        let name = entry
+            .name()
+            .map_err(|e| format!("Failed to read a zip entry's name: {}", e))?;
 
         // Security: every entry must stay inside the destination. enclosed_name rejects
         // ".." escapes and drops drive prefixes and leading slashes (C:x, \x, /x), which
@@ -132,12 +135,12 @@ pub fn import_library_from_zip(zip_path: &Path, dest_path: &Path) -> Result<(), 
             return Err(format!(
                 "Invalid archive: contains unsafe path '{}'. \
                  Archive may be malicious.",
-                entry.name()
+                name
             ));
         }
 
         // Check for a library manifest at the root level
-        if is_root_manifest(entry.name()) {
+        if is_root_manifest(&name) {
             has_library_metadata = true;
         }
 
@@ -225,7 +228,7 @@ mod tests {
 
         let mut archive = ZipArchive::new(File::open(&zip_path).unwrap()).unwrap();
         let names: Vec<String> = (0..archive.len())
-            .map(|i| archive.by_index(i).unwrap().name().to_string())
+            .map(|i| archive.by_index(i).unwrap().name().unwrap().into_owned())
             .collect();
         assert!(names.contains(&"tokens/orc.png".to_string()), "{names:?}");
         assert!(

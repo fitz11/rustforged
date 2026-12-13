@@ -47,7 +47,7 @@ open = "5"
 # Polling background tasks
 futures-lite = "2"
 # Library export and import
-zip = { version = "7", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 # Logging (dev builds)
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
