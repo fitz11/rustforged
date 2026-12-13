@@ -38,7 +38,7 @@ pub fn help_popup_ui(
                         && let Some(ref version) = update_state.latest_version
                     {
                         ui.colored_label(
-                            egui::Color32::from_rgb(255, 165, 0),
+                            crate::theme::ui::palette::AMBER,
                             format!("(v{} available)", version),
                         );
                     }

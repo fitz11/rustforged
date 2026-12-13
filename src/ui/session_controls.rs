@@ -113,7 +113,7 @@ pub fn monitor_selection_dialog(
             // Players would see the whole map
             if !map_data.is_layer_visible(Layer::FogOfWar) {
                 ui.colored_label(
-                    egui::Color32::from_rgb(230, 170, 60),
+                    crate::theme::ui::palette::AMBER,
                     "Fog of War is off: players will see the whole map.",
                 );
                 if ui.button("Turn on Fog of War").clicked()

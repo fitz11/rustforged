@@ -8,6 +8,7 @@ pub mod panel_layout;
 mod session_controls;
 mod settings_dialog;
 pub mod shortcuts;
+pub mod style;
 mod toolbar;
 
 use bevy::prelude::*;
@@ -80,6 +81,13 @@ impl Plugin for UiPlugin {
             .add_message::<map_actions::MapFileAction>()
             .init_resource::<layers_panel::HelpWindowState>()
             .init_resource::<settings_dialog::SettingsDialogState>()
+            .insert_resource(ClearColor(crate::theme::CANVAS_BACKGROUND))
+            .add_systems(
+                PreUpdate,
+                style::apply_editor_style
+                    .after(bevy_egui::EguiPreUpdateSet::InitContexts)
+                    .before(bevy_egui::EguiPreUpdateSet::BeginPass),
+            )
             // Load thumbnails before egui pass
             .add_systems(Update, asset_browser::load_and_register_thumbnails)
             // Side panels must render first so top panels fit between them

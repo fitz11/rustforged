@@ -271,11 +271,11 @@ pub(super) fn render_map_row(
             text = text.strong();
         }
         if conflict_copy {
-            text = text.color(egui::Color32::from_rgb(230, 170, 60));
+            text = text.color(crate::theme::ui::palette::AMBER);
             ui.label(
                 egui::RichText::new("\u{26a0}")
                     .size(11.0)
-                    .color(egui::Color32::from_rgb(230, 170, 60)),
+                    .color(crate::theme::ui::palette::AMBER),
             )
             .on_hover_text(
                 "Conflict copy: a sync client saved this when the map was changed on two \
@@ -379,7 +379,7 @@ pub(super) fn render_disk_change_notice(ui: &mut egui::Ui, map_res: &mut MapReso
         ui.label(
             egui::RichText::new(message)
                 .size(12.0)
-                .color(egui::Color32::from_rgb(230, 170, 60)),
+                .color(crate::theme::ui::palette::AMBER),
         );
         ui.horizontal(|ui| {
             if !notice.deleted {

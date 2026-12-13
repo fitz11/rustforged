@@ -212,11 +212,11 @@ pub fn panel_section<R>(
     body: impl FnOnce(&mut egui::Ui) -> R,
 ) -> Option<R> {
     ui.add_space(4.0);
-    let response = egui::CollapsingHeader::new(egui::RichText::new(title).heading().size(18.0))
+    let response = egui::CollapsingHeader::new(super::style::heading_text(title, 17.0))
         .id_salt(("panel_section", id))
         .default_open(true)
         .show_unindented(ui, |ui| {
-            ui.separator();
+            super::style::accent_rule(ui);
             ui.add_space(4.0);
             body(ui)
         });

@@ -27,6 +27,9 @@ pub fn toolbar_ui(
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
 
+                ui.label(super::style::heading_text("Rustforged", 18.0));
+                ui.add_space(10.0);
+
                 // Tool buttons with keyboard shortcuts
                 for tool in EditorTool::all() {
                     let selected = current_tool.tool == *tool;
@@ -126,7 +129,7 @@ pub fn tool_settings_ui(
         .frame(
             egui::Frame::side_top_panel(&contexts.ctx_mut()?.global_style())
                 .inner_margin(egui::Margin::symmetric(12, 6))
-                .fill(egui::Color32::from_rgb(45, 45, 48)),
+                .fill(crate::theme::ui::PANEL_BACKGROUND),
         )
         .show_docked(contexts.ctx_mut()?, |ui| {
             ui.horizontal(|ui| {
@@ -172,7 +175,7 @@ pub fn tool_settings_ui(
                         if !map_data.is_layer_editable(selected_layer.layer) {
                             ui.add_space(8.0);
                             ui.colored_label(
-                                egui::Color32::from_rgb(230, 170, 60),
+                                crate::theme::ui::palette::AMBER,
                                 "Layer is locked or hidden",
                             );
                         }
@@ -295,7 +298,7 @@ pub fn tool_settings_ui(
                         if !map_data.is_layer_visible(Layer::FogOfWar) {
                             ui.add_space(8.0);
                             ui.colored_label(
-                                egui::Color32::from_rgb(230, 170, 60),
+                                crate::theme::ui::palette::AMBER,
                                 "Fog is off: players see the whole map",
                             )
                             .on_hover_text("Turn on Enable Fog of War in the Layers panel");

@@ -10,6 +10,9 @@ use bevy_egui::egui;
 // Grid Colors
 // ============================================================================
 
+/// Behind the map, in the editor: a warm dark grey to match the panels
+pub const CANVAS_BACKGROUND: Color = Color::srgb(0.118, 0.110, 0.102);
+
 /// Semi-transparent grey grid lines
 pub const GRID_COLOR: Color = Color::srgba(0.5, 0.5, 0.5, 0.3);
 
@@ -119,11 +122,45 @@ pub const PLAYER_BACKGROUND: Color = Color::BLACK;
 pub mod ui {
     use bevy_egui::egui;
 
+    /// The editor's palette: warm greys, with orange and amber accents
+    pub mod palette {
+        use bevy_egui::egui::Color32;
+
+        /// Deepest grey: text fields, slider tracks
+        pub const DEEP: Color32 = Color32::from_rgb(0x14, 0x13, 0x12);
+        /// Side and top panels
+        pub const PANEL: Color32 = Color32::from_rgb(0x1d, 0x1b, 0x19);
+        /// Stripes and faint backgrounds
+        pub const FAINT: Color32 = Color32::from_rgb(0x23, 0x21, 0x1e);
+        /// Dialog windows and the tool settings bar
+        pub const WINDOW: Color32 = Color32::from_rgb(0x26, 0x23, 0x20);
+        /// Buttons at rest
+        pub const SURFACE: Color32 = Color32::from_rgb(0x30, 0x2c, 0x28);
+        /// Buttons under the pointer
+        pub const SURFACE_HOVER: Color32 = Color32::from_rgb(0x3d, 0x37, 0x31);
+        /// Edges and separators
+        pub const BORDER: Color32 = Color32::from_rgb(0x41, 0x3a, 0x33);
+        /// Body text
+        pub const TEXT: Color32 = Color32::from_rgb(0xe4, 0xdc, 0xd1);
+        /// Text under the pointer
+        pub const TEXT_BRIGHT: Color32 = Color32::from_rgb(0xff, 0xf6, 0xea);
+        /// Main accent: the current tool, slider fills, window edges
+        pub const ORANGE: Color32 = Color32::from_rgb(0xe8, 0x74, 0x2c);
+        /// Pressed buttons
+        pub const ORANGE_DEEP: Color32 = Color32::from_rgb(0xb3, 0x52, 0x18);
+        /// Headings, hover edges, notices
+        pub const AMBER: Color32 = Color32::from_rgb(0xf3, 0xb2, 0x3c);
+        /// Text on an orange fill
+        pub const ON_ACCENT: Color32 = Color32::from_rgb(0x1e, 0x14, 0x0c);
+        /// Errors
+        pub const ERROR: Color32 = Color32::from_rgb(0xe5, 0x5b, 0x4b);
+    }
+
     /// Green "LIVE" session indicator
     pub const SESSION_ACTIVE: egui::Color32 = egui::Color32::from_rgb(100, 200, 100);
 
-    /// Dark grey panel background (tool settings bar)
-    pub const PANEL_BACKGROUND: egui::Color32 = egui::Color32::from_rgb(45, 45, 48);
+    /// Tool settings bar background
+    pub const PANEL_BACKGROUND: egui::Color32 = palette::WINDOW;
 
     /// Light grey for label text
     pub const LABEL_TEXT: egui::Color32 = egui::Color32::LIGHT_GRAY;

@@ -200,6 +200,8 @@ By default the player view also holds still while frozen, so you can frame the n
 
 Built on [Bevy](https://bevyengine.org) 0.20 (rendering, ECS, windowing) and [bevy_egui](https://github.com/vladbat00/bevy_egui) 0.43 (the panels and dialogs). [`Cargo.toml`](Cargo.toml) lists the rest, with what each is for.
 
+The editor's text is set in [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) and its headings in [Cinzel](https://github.com/NDISCOVER/Cinzel), both under the SIL Open Font License (see `assets/fonts/`).
+
 ## License
 
 MIT OR Apache-2.0

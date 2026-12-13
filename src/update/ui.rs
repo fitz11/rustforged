@@ -43,7 +43,7 @@ pub fn update_indicator_ui(
                 };
 
                 if ui
-                    .colored_label(egui::Color32::from_rgb(255, 165, 0), label_text)
+                    .colored_label(crate::theme::ui::palette::AMBER, label_text)
                     .on_hover_text("Click to view release details")
                     .clicked()
                 {
