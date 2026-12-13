@@ -9,7 +9,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::input::gestures::PinchGesture;
 use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::prelude::*;
-use bevy::window::{CursorIcon, PrimaryWindow, SystemCursorIcon};
+use bevy::window::{CursorIcon, PrimaryWindow, RequestRedraw, SystemCursorIcon};
 use bevy_egui::EguiContexts;
 
 use super::params::{MapExtent, is_cursor_over_ui};
@@ -24,6 +24,8 @@ const ZOOM_RANGE: std::ops::RangeInclusive<f32> = 0.1..=10.0;
 const ZOOM_STEP: f32 = 1.15;
 /// Arrow-key panning speed, in screen pixels per second (three times as fast with Shift)
 const KEY_PAN_SPEED: f32 = 800.0;
+/// Longest frame time one arrow-key pan step covers
+const KEY_PAN_MAX_STEP_SECONDS: f32 = 1.0 / 30.0;
 
 #[derive(Component)]
 pub struct EditorCamera;
@@ -146,6 +148,7 @@ pub fn keyboard_pan(
     keyboard: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     mut camera_query: Query<(&mut Transform, &CameraZoom), With<EditorCamera>>,
+    mut redraw: MessageWriter<RequestRedraw>,
 ) {
     let direction = [
         (KeyCode::ArrowLeft, Vec2::NEG_X),
@@ -169,8 +172,13 @@ pub fn keyboard_pan(
     } else {
         KEY_PAN_SPEED
     };
-    let step = direction.normalize() * speed * zoom.scale * time.delta_secs();
+    // Frames stop coming while idle (see frame_pacing), so the first frame after a key goes
+    // down can follow a long gap: don't jump by all of it
+    let seconds = time.delta_secs().min(KEY_PAN_MAX_STEP_SECONDS);
+    let step = direction.normalize() * speed * zoom.scale * seconds;
     transform.translation += step.extend(0.0);
+    // Keep moving while the key is held, input or not
+    redraw.write(RequestRedraw);
 }
 
 /// The scroll wheel zooms toward the cursor. On a trackpad, scrolling pans and pinching

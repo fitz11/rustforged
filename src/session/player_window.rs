@@ -218,7 +218,8 @@ pub fn keep_focus_in_editor(
     new_player_windows: Query<(), (With<PlayerWindow>, Added<Window>)>,
     player_windows: Query<(), With<PlayerWindow>>,
     mut primary: Query<&mut Window, (With<bevy::window::PrimaryWindow>, Without<PlayerWindow>)>,
-    time: Res<Time>,
+    // Wall-clock time: frames can be far apart while idle (see frame_pacing)
+    time: Res<Time<Real>>,
     mut opened_at: Local<Option<f64>>,
 ) {
     let now = time.elapsed_secs_f64();

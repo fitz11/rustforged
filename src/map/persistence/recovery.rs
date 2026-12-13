@@ -81,7 +81,8 @@ pub struct RecoverMapRequest {
 /// changes that aren't in its file or in the last recovery file.
 #[allow(clippy::too_many_arguments)]
 pub fn autosave_recovery_file(
-    time: Res<Time>,
+    // Wall-clock time: frames can be far apart while idle (see frame_pacing)
+    time: Res<Time<Real>>,
     mut autosave: ResMut<Autosave>,
     dirty_state: Res<MapDirtyState>,
     open_maps: Res<OpenMaps>,
