@@ -30,9 +30,14 @@ impl MonitorInfo {
     }
 }
 
-/// Main resource tracking the live session state
 /// Smallest viewport width, in world units
 pub const MIN_VIEWPORT_SIZE: f32 = 100.0;
+/// Largest viewport width the Size slider offers, in world units
+pub const MAX_VIEWPORT_WIDTH: f32 = 10_000.0;
+/// Viewport width a session starts at on a monitor it hasn't been used on
+pub const DEFAULT_VIEWPORT_WIDTH: f32 = 700.0;
+
+/// Main resource tracking the live session state
 
 #[derive(Resource, Default)]
 pub struct LiveSessionState {

@@ -21,6 +21,33 @@ fn toggle_blackout(mut session_state: ResMut<LiveSessionState>) {
     session_state.blackout = !session_state.blackout;
 }
 
+/// Remembers the player view's size for the session's monitor, so the next session there
+/// starts the same size. Waits for the mouse to be let go, so dragging the Size slider or
+/// a viewport handle saves once, at the end.
+fn remember_player_view_size(
+    session_state: Res<LiveSessionState>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut config: ResMut<crate::config::AppConfig>,
+    mut save_config: MessageWriter<crate::config::SaveConfigRequest>,
+) {
+    if mouse.pressed(MouseButton::Left) {
+        return;
+    }
+    let Some(monitor) = &session_state.selected_monitor else {
+        return;
+    };
+    let width = session_state.viewport_size.x;
+    let saved = config.data.player_view_widths.get(&monitor.name).copied();
+    if width > 0.0 && saved.is_none_or(|saved| (saved - width).abs() > 0.5) {
+        config
+            .data
+            .player_view_widths
+            .insert(monitor.name.clone(), width);
+        config.dirty = true;
+        save_config.write(crate::config::SaveConfigRequest);
+    }
+}
+
 /// Systems that settle what players see this frame: the frozen snapshot and the player
 /// camera. Anything drawn for players (fog, grid) runs after them, so it covers the area
 /// the camera shows this frame rather than last frame's.
@@ -49,6 +76,7 @@ impl Plugin for LiveSessionPlugin {
                         )
                         .before(PlayerViewSync),
                     viewport::draw_viewport_indicator.run_if(session_is_active),
+                    remember_player_view_size.run_if(session_is_active),
                     // Before the tools, so grabbing a viewport handle keeps the click
                     // from also revealing fog, placing an item or selecting
                     viewport::handle_viewport_interaction

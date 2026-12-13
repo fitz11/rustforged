@@ -27,10 +27,10 @@ pub struct AppConfigData {
     /// (the map itself stays frozen either way)
     #[serde(default)]
     pub move_player_view_while_frozen: bool,
-    /// Physical width of each player screen in inches, by monitor name, for showing the
-    /// map at table scale (one grid cell per inch)
+    /// The live session's player view size (its width in world units, across the player
+    /// screen), by monitor name, so the next session on that monitor starts the same size
     #[serde(default)]
-    pub screen_widths_inches: std::collections::BTreeMap<String, f32>,
+    pub player_view_widths: std::collections::BTreeMap<String, f32>,
 }
 
 /// Runtime configuration resource
@@ -316,7 +316,7 @@ mod tests {
             recent_libraries: vec![PathBuf::from("/path/one"), PathBuf::from("/path/two")],
             last_map_path: Some(PathBuf::from("/path/to/map.json")),
             move_player_view_while_frozen: true,
-            screen_widths_inches: [("HDMI-1".to_string(), 42.5)].into(),
+            player_view_widths: [("HDMI-1".to_string(), 1400.0)].into(),
         };
 
         let json = serde_json::to_string(&data).unwrap();
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(parsed.recent_libraries, data.recent_libraries);
         assert_eq!(parsed.last_map_path, data.last_map_path);
         assert!(parsed.move_player_view_while_frozen);
-        assert_eq!(parsed.screen_widths_inches.get("HDMI-1"), Some(&42.5));
+        assert_eq!(parsed.player_view_widths.get("HDMI-1"), Some(&1400.0));
     }
 
     #[test]

@@ -3,8 +3,10 @@ use bevy::window::{Monitor, PrimaryMonitor};
 use bevy::winit::WinitMonitors;
 use bevy_egui::{EguiContexts, egui};
 
+use crate::config::AppConfig;
 use crate::editor::params::MapExtent;
 use crate::map::{Layer, MapData, MapDirtyState};
+use crate::session::state::{DEFAULT_VIEWPORT_WIDTH, MAX_VIEWPORT_WIDTH, MIN_VIEWPORT_SIZE};
 use crate::session::{LiveSessionState, MonitorInfo, MonitorSelectionDialog};
 
 /// Enumerate available monitors using Bevy's Monitor entities
@@ -94,6 +96,7 @@ pub fn monitor_selection_dialog(
     mut map_data: ResMut<MapData>,
     mut dirty_state: ResMut<MapDirtyState>,
     map_extent: Res<MapExtent>,
+    config: Res<AppConfig>,
 ) -> Result {
     if !dialog.is_open {
         return Ok(());
@@ -138,7 +141,15 @@ pub fn monitor_selection_dialog(
                         // Initialize session with this monitor
                         let aspect = monitor.aspect_ratio();
                         session_state.selected_monitor = Some(monitor.clone());
-                        session_state.viewport_size = Vec2::new(700.0, 700.0 / aspect);
+                        // The size last used on this monitor
+                        let width = config
+                            .data
+                            .player_view_widths
+                            .get(&monitor.name)
+                            .copied()
+                            .unwrap_or(DEFAULT_VIEWPORT_WIDTH)
+                            .clamp(MIN_VIEWPORT_SIZE, MAX_VIEWPORT_WIDTH);
+                        session_state.viewport_size = Vec2::new(width, width / aspect);
                         // Over the middle of the map
                         session_state.viewport_center = map_center.unwrap_or(Vec2::ZERO);
                         session_state.is_active = true;

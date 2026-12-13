@@ -5,18 +5,17 @@ use bevy_egui::egui;
 use bevy::math::Vec2;
 
 use crate::session::LiveSessionState;
+use crate::session::state::{MAX_VIEWPORT_WIDTH, MIN_VIEWPORT_SIZE};
 
 /// Renders the Live Session controls (shown while a session is active). Returns true if
 /// the user changed anything.
 ///
 /// `move_while_frozen` is the setting that lets viewport moves reach players
-/// while their view is frozen. `screen_width` is the player screen's physical width in
-/// inches, if known (the caller saves it); `grid_size` is the map's.
+/// while their view is frozen; `grid_size` is the map's.
 pub fn render_session_controls(
     ui: &mut egui::Ui,
     session_state: &mut LiveSessionState,
     move_while_frozen: bool,
-    screen_width: &mut Option<f32>,
     grid_size: f32,
 ) -> bool {
     let mut changed = false;
@@ -85,62 +84,39 @@ pub fn render_session_controls(
     ui.add_space(8.0);
     ui.label(egui::RichText::new("Size").size(14.0).strong());
 
-    // Width can be edited, height is locked to aspect ratio
+    // One slider for how much of the map players see; the height follows the monitor's
+    // shape. Shown in grid cells across the player screen, moving a whole cell at a time
+    // unless Shift is held.
     let aspect = session_state.monitor_aspect_ratio();
     let mut width = session_state.viewport_size.x;
-
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("W:").size(14.0));
-        if ui
-            .add(
-                egui::DragValue::new(&mut width)
-                    .speed(5.0)
-                    .range(100.0..=10000.0)
-                    .suffix(" px"),
-            )
-            .changed()
-        {
-            session_state.viewport_size.x = width;
-            session_state.viewport_size.y = width / aspect;
-            changed = true;
-        }
-    });
-    ui.add_space(2.0);
-
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("H:").size(14.0));
-        ui.label(
-            egui::RichText::new(format!("{:.0} px", session_state.viewport_size.y)).size(14.0),
-        );
-    });
-
-    // Table scale: one grid cell per inch on a screen laid flat, so miniatures fit
-    ui.add_space(8.0);
-    ui.label(egui::RichText::new("Table scale").size(14.0).strong());
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("Screen width:").size(13.0));
-        let mut inches = screen_width.unwrap_or(0.0);
-        if ui
-            .add(
-                egui::DragValue::new(&mut inches)
-                    .range(0.0..=200.0)
-                    .speed(0.1)
-                    .suffix(" in"),
-            )
-            .on_hover_text("The visible width of the player screen, measured with a ruler")
-            .changed()
-        {
-            *screen_width = (inches > 0.0).then_some(inches);
-        }
-    });
+    let cells = move |px: f64| px / grid_size as f64;
+    let fine = ui.input(|i| i.modifiers.shift);
     if ui
-        .add_enabled(screen_width.is_some(), egui::Button::new("1 cell = 1 inch"))
-        .on_hover_text("Size the player view so each grid cell is one inch on that screen")
-        .on_disabled_hover_text("Enter the screen's width first")
-        .clicked()
-        && let Some(inches) = *screen_width
+        .add(
+            egui::Slider::new(&mut width, MIN_VIEWPORT_SIZE..=MAX_VIEWPORT_WIDTH)
+                .logarithmic(true)
+                .custom_formatter(move |px, _| {
+                    let cells = cells(px);
+                    if (cells - cells.round()).abs() < 0.05 {
+                        format!("{:.0} cells", cells)
+                    } else {
+                        format!("{:.1} cells", cells)
+                    }
+                })
+                .custom_parser(move |text| {
+                    let text = text.trim().trim_end_matches("cells").trim();
+                    text.parse::<f64>().ok().map(|c| c * grid_size as f64)
+                }),
+        )
+        .on_hover_text(
+            "How many grid cells fit across the player screen (hold Shift for finer steps)",
+        )
+        .changed()
     {
-        session_state.viewport_size = table_scale_viewport(inches, grid_size, aspect);
+        if !fine {
+            width = snap_to_whole_cells(width, grid_size);
+        }
+        session_state.viewport_size = Vec2::new(width, width / aspect);
         changed = true;
     }
 
@@ -207,11 +183,14 @@ fn toggle_switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     response
 }
 
-/// The viewport (in the player screen's own frame) that shows one grid cell per inch on a
-/// screen `inches` wide with `aspect` width/height
-pub fn table_scale_viewport(inches: f32, grid_size: f32, aspect: f32) -> Vec2 {
-    let width = inches * grid_size;
-    Vec2::new(width, width / aspect)
+/// `width` rounded to a whole number of grid cells, staying within the slider's range
+fn snap_to_whole_cells(width: f32, grid_size: f32) -> f32 {
+    if grid_size <= 0.0 {
+        return width;
+    }
+    let min_cells = (MIN_VIEWPORT_SIZE / grid_size).ceil();
+    let max_cells = (MAX_VIEWPORT_WIDTH / grid_size).floor().max(min_cells);
+    (width / grid_size).round().clamp(min_cells, max_cells) * grid_size
 }
 
 #[cfg(test)]
@@ -219,10 +198,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_table_scale_shows_one_cell_per_inch() {
-        // A 42-inch-wide 16:9 TV shows 42 cells across
-        let size = table_scale_viewport(42.0, 70.0, 16.0 / 9.0);
-        assert_eq!(size.x / 70.0, 42.0);
-        assert!((size.x / size.y - 16.0 / 9.0).abs() < 1e-4);
+    fn test_snap_to_whole_cells() {
+        assert_eq!(snap_to_whole_cells(1430.0, 70.0), 1400.0);
+        assert_eq!(snap_to_whole_cells(1470.0, 70.0), 1470.0);
+        // Never below the smallest viewport: 100 px is 1.4 cells, so 2 cells
+        assert_eq!(snap_to_whole_cells(100.0, 70.0), 140.0);
+        // Never above the largest: 10,000 px is 142.9 cells, so 142
+        assert_eq!(snap_to_whole_cells(10_000.0, 70.0), 9940.0);
     }
 }

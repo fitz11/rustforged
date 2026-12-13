@@ -16,7 +16,7 @@ A D&D 5E Virtual Tabletop (VTT) map editor built with Bevy 0.20 and bevy_egui 0.
 - **Undo/redo** - Every map edit: placing, moving, properties, deleting, notes, and fog
 - **Fog of War** - Reveal or cover with a square or circular brush, or a rectangle of cells
 - **Grid system** - 70px grid with snap-to-grid placement (hold Ctrl for free placement)
-- **Live session mode** - The player view on a second monitor: frame it with the viewport, freeze it while you edit, black it out, or show it at table scale (1 cell = 1 inch)
+- **Live session mode** - The player view on a second monitor: frame it with the viewport, freeze it while you edit, black it out, and size it with one slider that is remembered for each monitor
 - **Scenes** - Keep several maps open and switch between them mid-session
 - **Map files** - Saved as JSON; unsaved changes are autosaved and offered back after a crash, and a save warns before overwriting a copy changed elsewhere (by a sync service, say)
 
@@ -188,7 +188,7 @@ The player window shows a fullscreen view without the GM layer, notes, or viewpo
 
 **Blackout** (Ctrl+B, or the switch in the Live Session panel) shows players a black screen, for example while you switch scenes. To switch scenes, open another map with the **+** next to it in the Maps list, then pick it from the open maps; each map remembers where the player view was.
 
-**Table scale:** with a screen laid flat on the table, enter its width in inches in the Live Session panel and click **1 cell = 1 inch**, so miniatures fit the grid. The width is remembered for each monitor.
+**Size:** the **Size** slider in the Live Session panel sets how many grid cells fit across the player screen, a whole cell at a time; hold Shift for finer steps. Dragging the viewport's handles also resizes it. The size is remembered for each monitor, so the next session there starts the same size.
 
 ### Freezing the player view
 
