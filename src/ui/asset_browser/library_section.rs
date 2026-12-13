@@ -1,4 +1,5 @@
-//! Library section of the asset browser: open, create, refresh, export and import.
+//! Library section of the asset browser: open (a folder or a zip), create, refresh,
+//! rename and export.
 
 use bevy::prelude::*;
 use bevy::tasks::IoTaskPool;
@@ -74,7 +75,7 @@ pub(super) fn poll_file_dialog_tasks(
             let task_pool = IoTaskPool::get();
             browser_state.pending_import_dest = Some(task_pool.spawn(async {
                 rfd::AsyncFileDialog::new()
-                    .set_title("Select Destination Folder")
+                    .set_title("Choose a Folder to Unpack the Library Into")
                     .pick_folder()
                     .await
                     .map(|h| h.path().to_path_buf())
@@ -117,7 +118,7 @@ pub(super) fn poll_file_dialog_tasks(
                         Some(format!("Library extracted but failed to open: {}", e));
                 } else {
                     browser_state.library_operation_success =
-                        Some("Library imported successfully!".to_string());
+                        Some("Library unpacked and opened.".to_string());
                     browser_state.show_set_default_dialog = true;
                     browser_state.set_default_dialog_path = Some(dest_path);
                     browser_state.set_as_default_checked = false;
@@ -145,39 +146,39 @@ pub(super) fn render_library_section(
         .on_hover_text(&*path_str);
     ui.add_space(6.0);
     render_library_buttons(ui, library, browser_state);
-    render_export_import_buttons(ui, library, browser_state);
 }
 
-/// Render library management buttons (Open, Refresh, New, Rename).
+/// Render library management buttons: Open (a library folder, or a library zip to unpack),
+/// New and Refresh on the first row, then Rename and Export for the open library.
 pub(super) fn render_library_buttons(
     ui: &mut egui::Ui,
     library: &mut AssetLibrary,
     browser_state: &mut AssetBrowserState,
 ) {
     ui.horizontal(|ui| {
-        if ui
-            .add_sized([50.0, 24.0], egui::Button::new("Open"))
-            .on_hover_text("Open existing library folder")
-            .clicked()
-            && browser_state.pending_open_library.is_none()
-        {
-            let task_pool = IoTaskPool::get();
-            browser_state.pending_open_library = Some(task_pool.spawn(async {
-                rfd::AsyncFileDialog::new()
-                    .set_title("Open Asset Library")
-                    .pick_folder()
-                    .await
-                    .map(|h| h.path().to_path_buf())
-            }));
-        }
-
-        if ui
-            .add_sized([24.0, 24.0], egui::Button::new("\u{21bb}"))
-            .on_hover_text("Refresh library")
-            .clicked()
-        {
-            browser_state.refresh_requested = true;
-        }
+        let open_button = egui::Button::new("Open \u{23f7}").min_size(egui::vec2(50.0, 24.0));
+        let (response, _) =
+            egui::containers::menu::MenuButton::from_button(open_button).ui(ui, |ui| {
+                if ui
+                    .button("Library folder...")
+                    .on_hover_text("Open an existing library folder")
+                    .clicked()
+                {
+                    ui.close();
+                    start_open_library_folder(browser_state);
+                }
+                if ui
+                    .button("Library zip...")
+                    .on_hover_text(
+                        "Unpack a library exported as a zip into a folder you choose, and open it",
+                    )
+                    .clicked()
+                {
+                    ui.close();
+                    start_open_library_zip(browser_state);
+                }
+            });
+        response.on_hover_text("Open a library folder or zip");
 
         if ui
             .add_sized([50.0, 24.0], egui::Button::new("New"))
@@ -196,6 +197,16 @@ pub(super) fn render_library_buttons(
         }
 
         if ui
+            .add_sized([24.0, 24.0], egui::Button::new("\u{21bb}"))
+            .on_hover_text("Refresh library")
+            .clicked()
+        {
+            browser_state.refresh_requested = true;
+        }
+    });
+
+    ui.horizontal(|ui| {
+        if ui
             .add_sized([65.0, 24.0], egui::Button::new("Rename"))
             .on_hover_text("Rename library (F4)")
             .clicked()
@@ -203,18 +214,10 @@ pub(super) fn render_library_buttons(
             browser_state.rename_library_new_name = library.metadata.name.clone();
             browser_state.rename_library_dialog_open = true;
         }
-    });
-}
 
-/// Render export/import library buttons.
-pub(super) fn render_export_import_buttons(
-    ui: &mut egui::Ui,
-    library: &mut AssetLibrary,
-    browser_state: &mut AssetBrowserState,
-) {
-    ui.horizontal(|ui| {
         if ui
-            .add_sized([70.0, 24.0], egui::Button::new("Export"))
+            .add_sized([65.0, 24.0], egui::Button::new("Export"))
+            .on_hover_text("Save this library as a zip, to share or back up")
             .clicked()
             && browser_state.pending_export.is_none()
         {
@@ -230,22 +233,34 @@ pub(super) fn render_export_import_buttons(
                     .map(|h| h.path().to_path_buf())
             }));
         }
-
-        if ui
-            .add_sized([70.0, 24.0], egui::Button::new("Import"))
-            .clicked()
-            && browser_state.pending_import_zip.is_none()
-            && browser_state.pending_import_dest.is_none()
-        {
-            let task_pool = IoTaskPool::get();
-            browser_state.pending_import_zip = Some(task_pool.spawn(async {
-                rfd::AsyncFileDialog::new()
-                    .set_title("Import Library from Zip")
-                    .add_filter("Zip Archive", &["zip"])
-                    .pick_file()
-                    .await
-                    .map(|h| h.path().to_path_buf())
-            }));
-        }
     });
+}
+
+/// Ask for a library folder to open
+fn start_open_library_folder(browser_state: &mut AssetBrowserState) {
+    if browser_state.pending_open_library.is_some() {
+        return;
+    }
+    browser_state.pending_open_library = Some(IoTaskPool::get().spawn(async {
+        rfd::AsyncFileDialog::new()
+            .set_title("Open Asset Library")
+            .pick_folder()
+            .await
+            .map(|h| h.path().to_path_buf())
+    }));
+}
+
+/// Ask for a library zip to open; once picked, a folder to unpack it into follows
+fn start_open_library_zip(browser_state: &mut AssetBrowserState) {
+    if browser_state.pending_import_zip.is_some() || browser_state.pending_import_dest.is_some() {
+        return;
+    }
+    browser_state.pending_import_zip = Some(IoTaskPool::get().spawn(async {
+        rfd::AsyncFileDialog::new()
+            .set_title("Open Library Zip")
+            .add_filter("Zip Archive", &["zip"])
+            .pick_file()
+            .await
+            .map(|h| h.path().to_path_buf())
+    }));
 }

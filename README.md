@@ -173,7 +173,7 @@ Ctrl is Cmd on macOS. Press **H** in the app for this list.
 
 The default library is the `library/` folder next to the config file (`~/.config/rustforged/library/` on Linux; `./library/` when run with `cargo run`), created with `terrain/`, `doodads/` and `tokens/` folders.
 
-You can open or create other asset libraries via the left panel, and drag images onto the map from the desktop to copy them in. Maps are saved to `<library>/maps/`. A library can live in a synced folder (Dropbox, OneDrive, iCloud): caches are kept outside it, and saving warns before overwriting a map that was changed on another computer.
+You can open or create other asset libraries via the left panel. **Open** takes a library folder, or a library zip (from **Export**), which it unpacks into a folder you choose. You can also drag images onto the map from the desktop to copy them in. Maps are saved to `<library>/maps/`. A library can live in a synced folder (Dropbox, OneDrive, iCloud): caches are kept outside it, and saving warns before overwriting a map that was changed on another computer.
 
 **Supported formats:** PNG, JPG, JPEG, WebP, GIF, BMP, TIFF
 
