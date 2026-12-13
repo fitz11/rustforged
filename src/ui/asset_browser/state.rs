@@ -39,14 +39,12 @@ pub struct DialogStates<'w> {
 }
 
 /// State resource for the asset browser panel.
-#[derive(Resource)]
+#[derive(Resource, Default)]
 pub struct AssetBrowserState {
     /// Currently selected folder path (empty string = root)
     pub selected_folder: String,
     /// Cached list of discovered folders in the library
     pub discovered_folders: Vec<String>,
-    /// Whether the library info section is expanded
-    pub library_expanded: bool,
     /// Cached dimensions for the selected asset
     pub selected_dimensions: Option<(u32, u32)>,
     /// Path of the asset for which dimensions are cached
@@ -125,48 +123,6 @@ pub struct ZipJob {
 pub enum ZipJobKind {
     Export,
     Import,
-}
-
-impl Default for AssetBrowserState {
-    fn default() -> Self {
-        Self {
-            selected_folder: String::new(),
-            discovered_folders: Vec::new(),
-            library_expanded: true,
-            selected_dimensions: None,
-            cached_dimensions_path: None,
-            last_library_path: None,
-            show_set_default_dialog: false,
-            set_default_dialog_path: None,
-            set_as_default_checked: false,
-            cached_maps: Vec::new(),
-            last_maps_scan_path: None,
-            last_library_generation: 0,
-            confirm_discard: None,
-            library_import_error: None,
-            library_operation_success: None,
-            rename_dialog_open: false,
-            rename_new_name: String::new(),
-            rename_error: None,
-            rename_map_dialog_open: false,
-            rename_map_error: None,
-            rename_map_new_name: String::new(),
-            rename_library_dialog_open: false,
-            rename_library_new_name: String::new(),
-            move_dialog_open: false,
-            move_error: None,
-            move_new_folder_name: String::new(),
-            refresh_requested: false,
-            pending_open_library: None,
-            pending_create_library: None,
-            pending_export: None,
-            pending_import_zip: None,
-            pending_import_zip_path: None,
-            pending_import_dest: None,
-            zip_job: None,
-            visible_assets: Vec::new(),
-        }
-    }
 }
 
 impl AssetBrowserState {

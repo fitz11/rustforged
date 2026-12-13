@@ -17,9 +17,6 @@ pub(super) fn render_assets_buttons(
     library: &AssetLibrary,
     dialogs: &mut DialogStates,
 ) {
-    ui.label(egui::RichText::new("Assets").size(13.0).strong());
-    ui.separator();
-
     ui.horizontal(|ui| {
         if ui
             .add_sized([80.0, 24.0], egui::Button::new("Import"))
@@ -115,11 +112,11 @@ pub(super) fn render_asset_list(
         let row_height =
             (THUMBNAIL_SIZE as f32).max(ui.spacing().interact_size.y) + ui.spacing().item_spacing.y;
         browser_state.visible_assets.clear();
-        egui::ScrollArea::vertical().show_rows(
-            ui,
-            row_height,
-            filtered_assets.len(),
-            |ui, rows| {
+        // The side panel scrolls too: keep enough room for the list to be usable
+        egui::ScrollArea::vertical()
+            .id_salt("asset_list")
+            .max_height(ui.available_height().max(240.0))
+            .show_rows(ui, row_height, filtered_assets.len(), |ui, rows| {
                 for asset in &filtered_assets[rows] {
                     browser_state.visible_assets.push(asset.full_path.clone());
                     render_asset_row(
@@ -131,8 +128,7 @@ pub(super) fn render_asset_list(
                         thumbnail_cache,
                     );
                 }
-            },
-        );
+            });
     }
 }
 
@@ -222,7 +218,6 @@ pub(super) fn render_selected_asset_info(
 ) {
     if let Some(ref asset) = selected_asset.asset {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Selected Asset").size(14.0).strong());
             if ui
                 .small_button("Rename")
                 .on_hover_text("Rename asset (F2)")

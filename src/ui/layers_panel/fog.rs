@@ -28,17 +28,13 @@ pub fn render_fog_controls(
     map_bounds: Option<(Vec2, Vec2)>,
 ) -> FogControlsChange {
     let mut change = FogControlsChange::default();
-    ui.add_space(8.0);
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("Fog of War").size(14.0).strong());
-        let revealed = fog_data.revealed_count();
-        let status = if revealed == 0 {
-            "fully fogged".to_string()
-        } else {
-            format!("{} revealed", revealed)
-        };
-        ui.label(egui::RichText::new(status).size(12.0).weak());
-    });
+    let revealed = fog_data.revealed_count();
+    let status = if revealed == 0 {
+        "Fully fogged".to_string()
+    } else {
+        format!("{} cells revealed", revealed)
+    };
+    ui.label(egui::RichText::new(status).size(12.0).weak());
     ui.add_space(4.0);
 
     // Enable/Disable toggle for fog layer
@@ -107,7 +103,5 @@ pub fn render_fog_controls(
         }
     }
 
-    ui.add_space(12.0);
-    ui.separator();
     change
 }
