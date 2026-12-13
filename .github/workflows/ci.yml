@@ -104,6 +104,11 @@ jobs:
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
+    # audit-check reports through a check run, which a push to main can't create with the
+    # repository's default read-only token
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v5
 
