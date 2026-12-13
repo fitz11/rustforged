@@ -59,7 +59,12 @@ fn location_key(library_path: &Path) -> String {
 fn thumbnail_file(dir: &Path, path: &str, stamp: FileStamp) -> Option<PathBuf> {
     let modified = stamp.modified_ns?;
     let key = crate::fsutil::content_hash(format!("{path}\0{}\0{modified}", stamp.size).as_bytes());
-    Some(dir.join(THUMBNAILS_DIR).join(format!("{key}.png")))
+    // The size is in the name so thumbnails cached at another size are made again (and the
+    // old files pruned) rather than shown blurry
+    Some(
+        dir.join(THUMBNAILS_DIR)
+            .join(format!("{key}-{}.png", super::THUMBNAIL_SIZE)),
+    )
 }
 
 /// Loads an asset's thumbnail from the cache, or renders it from the image and caches it.

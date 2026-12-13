@@ -31,6 +31,19 @@ pub struct AppConfigData {
     /// screen), by monitor name, so the next session on that monitor starts the same size
     #[serde(default)]
     pub player_view_widths: std::collections::BTreeMap<String, f32>,
+    /// How the asset browser shows a folder's assets
+    #[serde(default)]
+    pub asset_view: AssetView,
+}
+
+/// How the asset browser shows a folder's assets
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AssetView {
+    /// One row per asset: a small thumbnail and the name
+    #[default]
+    List,
+    /// A grid of large thumbnails
+    Tiles,
 }
 
 /// Runtime configuration resource
@@ -317,6 +330,7 @@ mod tests {
             last_map_path: Some(PathBuf::from("/path/to/map.json")),
             move_player_view_while_frozen: true,
             player_view_widths: [("HDMI-1".to_string(), 1400.0)].into(),
+            asset_view: AssetView::Tiles,
         };
 
         let json = serde_json::to_string(&data).unwrap();
@@ -327,6 +341,7 @@ mod tests {
         assert_eq!(parsed.last_map_path, data.last_map_path);
         assert!(parsed.move_player_view_while_frozen);
         assert_eq!(parsed.player_view_widths.get("HDMI-1"), Some(&1400.0));
+        assert_eq!(parsed.asset_view, AssetView::Tiles);
     }
 
     #[test]

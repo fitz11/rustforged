@@ -7,7 +7,7 @@ use crate::assets::{
     AssetLibrary, MapFilesChanged, RefreshAssetLibrary, RetargetAssetRequest, SelectedAsset,
     ThumbnailCache, UpdateLibraryMetadataRequest,
 };
-use crate::config::{AppConfig, SetDefaultLibraryRequest};
+use crate::config::{AppConfig, SaveConfigRequest, SetDefaultLibraryRequest};
 use crate::editor::CurrentTool;
 use crate::ui::panel_layout::{
     PanelEdge, panel_section, scrolling_panel_body, show_collapsible_side_panel,
@@ -15,6 +15,7 @@ use crate::ui::panel_layout::{
 
 use super::assets_section::{
     render_asset_list, render_assets_buttons, render_folder_tree, render_selected_asset_info,
+    render_view_toggle,
 };
 use super::dialogs::{
     handle_rename_shortcuts, render_import_error_dialog, render_move_asset_dialog,
@@ -35,7 +36,8 @@ pub fn asset_browser_ui(
     mut browser_state: ResMut<AssetBrowserState>,
     mut current_tool: ResMut<CurrentTool>,
     mut thumbnail_cache: ResMut<ThumbnailCache>,
-    config: Res<AppConfig>,
+    mut config: ResMut<AppConfig>,
+    mut save_config_events: MessageWriter<SaveConfigRequest>,
     mut set_default_events: MessageWriter<SetDefaultLibraryRequest>,
     mut rename_events: MessageWriter<RetargetAssetRequest>,
     mut library_metadata_events: MessageWriter<UpdateLibraryMetadataRequest>,
@@ -117,11 +119,17 @@ pub fn asset_browser_ui(
                         render_folder_tree(ui, &mut browser_state);
                         ui.add_space(4.0);
                         ui.separator();
+                        if let Some(view) = render_view_toggle(ui, config.data.asset_view) {
+                            config.data.asset_view = view;
+                            config.dirty = true;
+                            save_config_events.write(SaveConfigRequest);
+                        }
 
                         let tool_before = current_tool.tool;
                         render_asset_list(
                             ui,
                             &library,
+                            config.data.asset_view,
                             &mut selected_asset,
                             current_tool.bypass_change_detection(),
                             &mut browser_state,

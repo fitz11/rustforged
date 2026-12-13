@@ -13,8 +13,9 @@ use super::source::{LibraryRoot, library_asset_path};
 use crate::common::poll_task;
 use crate::config::AddRecentLibraryRequest;
 
-/// Size of thumbnail previews in pixels
-pub const THUMBNAIL_SIZE: u32 = 24;
+/// Longer side of a rendered thumbnail, in pixels: big enough for the asset browser's tile
+/// view, and drawn smaller in its list view
+pub const THUMBNAIL_SIZE: u32 = 96;
 
 #[derive(Resource)]
 pub struct AssetLibrary {
@@ -346,8 +347,8 @@ pub fn get_image_dimensions(path: &Path) -> Option<(u32, u32)> {
 pub struct ThumbnailCache {
     /// Maps asset full_path to the loaded Bevy image handle
     pub thumbnails: HashMap<PathBuf, Handle<Image>>,
-    /// Maps asset full_path to the egui texture ID (set after registration)
-    pub texture_ids: HashMap<PathBuf, bevy_egui::egui::TextureId>,
+    /// Maps asset full_path to the egui texture and its size (set after registration)
+    pub texture_ids: HashMap<PathBuf, bevy_egui::egui::load::SizedTexture>,
     /// Tracks paths that failed to load (so we don't retry until the file changes)
     pub failed: HashMap<PathBuf, ()>,
     /// Size and modification time of the file each thumbnail (or failure) came from
@@ -357,8 +358,8 @@ pub struct ThumbnailCache {
 }
 
 impl ThumbnailCache {
-    /// Get the egui texture ID if already registered
-    pub fn get_texture_id(&self, path: &Path) -> Option<bevy_egui::egui::TextureId> {
+    /// The thumbnail's egui texture and its size in pixels, once registered
+    pub fn get_texture(&self, path: &Path) -> Option<bevy_egui::egui::load::SizedTexture> {
         self.texture_ids.get(path).copied()
     }
 
