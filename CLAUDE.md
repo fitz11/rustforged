@@ -67,6 +67,8 @@ The application uses Bevy's Entity Component System (ECS) with a plugin-based ar
 
 **Async I/O with polling:** File operations run in background tasks (`AsyncMapOperation`); main thread polls for completion to prevent UI freezing.
 
+**Frame pacing** (`src/frame_pacing.rs`): The app only updates on input, while background work is pending, or about once a second when idle; it doesn't redraw continuously. Poll background tasks with `common::poll_task` so pending ones keep frames coming. Anything that animates on its own (pings, arrow-key panning) sends `RequestRedraw` while it runs, and wall-clock timers use `Time<Real>`: the default `Time` runs slow when frames are far apart.
+
 ## Module Structure
 
 - `src/input.rs` - Modifier helpers: `command_held` is Ctrl, or Cmd on macOS

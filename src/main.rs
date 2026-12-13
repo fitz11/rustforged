@@ -6,6 +6,7 @@ mod common;
 mod config;
 mod constants;
 mod editor;
+mod frame_pacing;
 mod fsutil;
 mod input;
 mod map;
@@ -15,6 +16,7 @@ pub mod theme;
 mod ui;
 mod update;
 
+use bevy::app::{TaskPoolOptions, TaskPoolThreadAssignmentPolicy};
 use bevy::prelude::*;
 use bevy_egui::EguiPlugin;
 
@@ -105,12 +107,29 @@ fn main() {
         close_when_requested: false,
         ..default()
     });
+    // Bevy gives every spare core to the compute pool, which runs the many small systems
+    // each frame. With work this light, waking and parking those threads costs more than
+    // the work: two of them cut CPU use by about a sixth while the mouse moves, with no
+    // loss of frame rate. (File and network tasks use the separate IO pool.)
+    plugins = plugins.set(TaskPoolPlugin {
+        task_pool_options: TaskPoolOptions {
+            compute: TaskPoolThreadAssignmentPolicy {
+                min_threads: 1,
+                max_threads: 2,
+                percent: 1.0,
+                on_thread_spawn: None,
+                on_thread_destroy: None,
+            },
+            ..default()
+        },
+    });
     // Our own subscriber is already the global one; LogPlugin would fail to set its own
     if _log_guard.is_some() {
         plugins = plugins.disable::<bevy::log::LogPlugin>();
     }
     app.add_plugins(plugins)
         .add_plugins(EguiPlugin::default())
+        .add_plugins(frame_pacing::FramePacingPlugin)
         .add_plugins(config::ConfigPlugin)
         .add_plugins(editor::EditorPlugin)
         .add_plugins(assets::AssetLibraryPlugin)

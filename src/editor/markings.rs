@@ -14,6 +14,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
 use bevy::sprite::{Anchor, Text2dShadow};
 use bevy::text::{FontSize, TextColor, TextFont};
+use bevy::window::RequestRedraw;
 use bevy_egui::EguiContexts;
 
 use crate::input::{alt_held, command_held};
@@ -423,11 +424,16 @@ pub fn draw_pings(
     map_data: Res<MapData>,
     mut pings: ResMut<Pings>,
     mut gizmos: Gizmos<MarkingGizmoGroup>,
+    mut redraw: MessageWriter<RequestRedraw>,
 ) {
     let now = time.elapsed_secs();
     pings
         .pings
         .retain(|(_, started)| now - started < PING_SECONDS);
+    // Keep the rings spreading until they're gone (see frame_pacing)
+    if !pings.pings.is_empty() {
+        redraw.write(RequestRedraw);
+    }
     let grid_size = map_data.grid_size;
     for (position, started) in &pings.pings {
         let age = (now - started) / PING_SECONDS;
