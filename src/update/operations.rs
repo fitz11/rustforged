@@ -15,21 +15,22 @@ use super::state::{DownloadResult, UpdateCheckResult};
 /// HTTP client with timeouts, so a stalled connection fails instead of hanging forever.
 /// The read timeout applies between chunks, so long downloads still finish.
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(10))
-        .timeout_read(Duration::from_secs(30))
+    ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_per_read(Some(Duration::from_secs(30)))
         .build()
+        .new_agent()
 }
 
 /// Check for updates by fetching the release manifest
 pub fn check_for_updates() -> UpdateCheckResult {
     let response = agent()
         .get(MANIFEST_URL)
-        .set("User-Agent", "rustforged-update-checker")
+        .header("User-Agent", "rustforged-update-checker")
         .call();
 
     match response {
-        Ok(resp) => match resp.into_json::<ReleaseManifest>() {
+        Ok(mut resp) => match resp.body_mut().read_json::<ReleaseManifest>() {
             Ok(manifest) => {
                 let update_available = is_newer_version(&manifest.version, CURRENT_VERSION);
                 let download_url = if update_available {
@@ -51,7 +52,7 @@ pub fn check_for_updates() -> UpdateCheckResult {
             }
             Err(e) => UpdateCheckResult::error(format!("Failed to parse manifest: {}", e)),
         },
-        Err(ureq::Error::Status(404, _)) => {
+        Err(ureq::Error::StatusCode(404)) => {
             // No manifest yet - this is fine
             UpdateCheckResult::no_update()
         }
@@ -129,7 +130,7 @@ pub fn download_installer(
 
     let response = match agent()
         .get(&url)
-        .set("User-Agent", "rustforged-updater")
+        .header("User-Agent", "rustforged-updater")
         .call()
     {
         Ok(response) => response,
@@ -146,7 +147,7 @@ pub fn download_installer(
         Err(e) => return download_error(format!("Failed to create file: {}", e)),
     };
 
-    let actual = match copy_and_hash(response.into_reader(), &mut file) {
+    let actual = match copy_and_hash(response.into_body().into_reader(), &mut file) {
         Ok(hash) => hash,
         Err(e) => return download_error(format!("Download failed: {}", e)),
     };
