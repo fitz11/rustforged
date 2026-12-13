@@ -54,7 +54,7 @@ tracing-appender = "0.2"
 # Timestamps in logs, recovery files and save conflicts
 chrono = "0.4"
 # Platform config, data and cache folders
-dirs = "6"
+dirs = "7"
 # Keeping the displays awake during a session
 keepawake = "0.6"
 # Content hashes: asset fingerprints for relinking, and noticing maps changed elsewhere
